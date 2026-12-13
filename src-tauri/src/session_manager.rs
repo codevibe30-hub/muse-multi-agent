@@ -12563,6 +12563,7 @@ impl SessionManager {
         switch_seq: expected_seq,
         view_instance_id,
         is_cold_start: false,
+        switcher_accounts: self.switcher_accounts().await,
       };
       if let Err(err) = crate::platform::mobile::open_account_session(app, payload).await {
         let mut locked = self.inner.lock().await;
@@ -24881,6 +24882,27 @@ impl SessionManager {
     }
   }
 
+
+  #[cfg(mobile)]
+  async fn switcher_accounts(&self) -> Vec<crate::platform::mobile::SwitcherAccount> {
+    let locked = self.inner.lock().await;
+    locked
+      .store
+      .accounts
+      .iter()
+      .filter(|a| a.provider_id.is_muse())
+      .map(|a| crate::platform::mobile::SwitcherAccount {
+        provider_id: a.provider_id.as_str().to_string(),
+        uuid: a.uuid.clone(),
+        alias: if a.alias.trim().is_empty() {
+          "Akun Muse".to_string()
+        } else {
+          a.alias.clone()
+        },
+      })
+      .collect()
+  }
+
   #[cfg(mobile)]
   async fn open_mobile_session(
     self: &Arc<Self>,
@@ -24967,6 +24989,7 @@ impl SessionManager {
       switch_seq: expected_seq,
       view_instance_id,
       is_cold_start,
+      switcher_accounts: self.switcher_accounts().await,
     };
 
     if let Err(err) = crate::platform::mobile::open_account_session(app, payload).await {
@@ -25251,6 +25274,11 @@ impl SessionManager {
             parsed_detail,
           )
           .await;
+      }
+      MobileSessionEvent::SwitchAccountRequested { provider_id, uuid } => {
+        if let Some(norm_uuid) = normalize_uuid(&uuid) {
+          let _ = self.switch_account(app, &provider_id, &norm_uuid).await;
+        }
       }
       MobileSessionEvent::SessionFailed {
         switch_seq,

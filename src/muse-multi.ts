@@ -1,20 +1,10 @@
 // Muse Multi Agent — lapisan UI tambahan di atas aplikasi aslinya.
-// Switcher akun melayang, daftar proxy siap pakai, dan grup Agent Room.
+// Switcher akun melayang dan grup Agent Room.
 import { invoke } from "@tauri-apps/api/core";
 
 type Account = { providerId: string; uuid: string; alias: string; authState: string; quotaText?: string | null };
 type Snapshot = { accounts: Account[]; activeAccount: { providerId: string; uuid: string } | null };
 
-const PROXY_LIST: { label: string; url: string }[] = [
-  { label: "Jepang 1", url: "http://172.237.11.129:3128" },
-  { label: "Jepang 2", url: "http://139.162.78.109:8080" },
-  { label: "Jepang 3", url: "http://137.220.146.140:20000" },
-  { label: "Jepang 4", url: "http://97.74.87.226:80" },
-  { label: "Jepang 5", url: "http://133.18.234.13:80" },
-  { label: "Jepang 6", url: "http://45.43.60.220:8080" },
-  { label: "Jepang 7", url: "http://47.79.33.142:3128" },
-  { label: "Jepang 8", url: "http://108.160.140.84:8118" },
-];
 
 const css = `
 #mma-fab{position:fixed;right:14px;bottom:86px;z-index:99990;display:flex;flex-direction:column;gap:8px}
@@ -30,8 +20,6 @@ const css = `
 .mma-msg{padding:8px 10px;border-radius:12px;background:#111c33;margin-bottom:6px;font-size:14px;white-space:pre-wrap;word-break:break-word}
 .mma-msg b{color:#93c5fd}
 .mma-note{font-size:12px;color:#94a3b8;margin:8px 0}
-#mma-proxy-box{margin:10px 0;padding:12px;border:1px solid #334155;border-radius:14px}
-#mma-proxy-box .mma-row{padding:9px 12px}
 .ok{color:#4ade80}.err{color:#f87171}
 `;
 const style = document.createElement("style");
@@ -226,49 +214,96 @@ function openGroup() {
   });
 }
 
-// ---------- Daftar proxy siap pakai di modal tambah akun ----------
-function injectProxyPicker() {
-  const input = document.querySelector<HTMLInputElement>("#modal-proxy-input");
-  if (!input || document.querySelector("#mma-proxy-box")) return;
-  const box = el(`<div id="mma-proxy-box">
-    <div style="font-weight:600;margin-bottom:6px">Proxy siap pakai</div>
-    <div class="mma-note">Pilih salah satu, atau isi manual di kolom proxy. Tes jalan dari HP ini, bukan dari server.</div>
-    ${PROXY_LIST.map((p, i) => `<div class="mma-row" data-proxy="${p.url}"><span>${p.label}</span><span class="mma-note" id="mma-px-${i}">${p.url.replace("http://", "")}</span></div>`).join("")}
-    <button class="mma-btn" id="mma-proxy-test" type="button">Tes semua di HP ini</button>
-  </div>`);
-  input.closest(".proxy-input-row")?.before(box);
-  box.querySelectorAll<HTMLElement>("[data-proxy]").forEach((row) => {
-    row.addEventListener("click", () => {
-      input.value = row.dataset.proxy ?? "";
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-  });
-  box.querySelector("#mma-proxy-test")?.addEventListener("click", async (ev) => {
-    const btn = ev.currentTarget as HTMLButtonElement;
-    btn.disabled = true;
-    btn.textContent = "Mengetes…";
-    for (let i = 0; i < PROXY_LIST.length; i++) {
-      const slot = box.querySelector(`#mma-px-${i}`) as HTMLElement;
-      slot.textContent = "mengetes…";
-      try {
-        const r = await invoke<{ ok: boolean; message: string }>("test_account_proxy", {
-          providerId: "muse", proxyUrl: PROXY_LIST[i].url, accountUuid: null,
-          proxyPoolId: null, proxyPoolNodeId: null, proxyViaRelay: false,
-        });
-        slot.innerHTML = r.ok ? `<span class="ok">hidup</span>` : `<span class="err">mati</span>`;
-        slot.title = r.message;
-      } catch {
-        slot.innerHTML = `<span class="err">mati</span>`;
-      }
-    }
-    btn.disabled = false;
-    btn.textContent = "Tes semua di HP ini";
+// ---------- Sembunyikan provider non-Muse ----------
+const HIDDEN = ["Hark", "Cue", "Dot", "小豆", "ChatGPT"];
+function hideMenus() {
+  document.querySelectorAll<HTMLElement>("#community-btn, #sponsor-btn, #update-community-btn, #manage-external-agents-btn").forEach((n) => {
+    n.style.display = "none";
   });
 }
 
-// ---------- Sembunyikan provider non-Muse ----------
-const HIDDEN = ["Hark", "Cue", "Dot", "小豆", "ChatGPT"];
+// ---------- Profil halaman Saya (bisa diedit) ----------
+const PROFILE_NAME_KEY = "mma_profile_name";
+const PROFILE_PHOTO_KEY = "mma_profile_photo";
+function profileName(): string {
+  return localStorage.getItem(PROFILE_NAME_KEY) || "Muse Multi Agent";
+}
+function openProfileEditor() {
+  closePanels();
+  const panel = el(`<div class="mma-panel">
+    <h3>Ubah Profil</h3>
+    <div class="mma-note">Nama dan foto tampil di halaman Saya. Tersimpan di aplikasi ini.</div>
+    <input id="mma-profile-name" placeholder="Nama tampil" value="">
+    <div class="mma-note">Foto profil</div>
+    <input id="mma-profile-photo" type="file" accept="image/*">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <button class="mma-btn" id="mma-profile-save">Simpan</button>
+      <button class="mma-btn ghost" id="mma-profile-reset">Pakai logo bawaan</button>
+      <button class="mma-btn ghost" id="mma-profile-close">Tutup</button>
+    </div>
+  </div>`);
+  document.body.appendChild(panel);
+  const nameInput = panel.querySelector("#mma-profile-name") as HTMLInputElement;
+  nameInput.value = profileName();
+  let photoData = "";
+  (panel.querySelector("#mma-profile-photo") as HTMLInputElement).addEventListener("change", (ev) => {
+    const file = (ev.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const scale = Math.max(size / img.width, size / img.height);
+        const w = img.width * scale, h = img.height * scale;
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+        photoData = canvas.toDataURL("image/jpeg", 0.85);
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+  panel.querySelector("#mma-profile-save")?.addEventListener("click", () => {
+    const name = nameInput.value.trim();
+    if (name) localStorage.setItem(PROFILE_NAME_KEY, name);
+    if (photoData) localStorage.setItem(PROFILE_PHOTO_KEY, photoData);
+    closePanels();
+    applyProfile();
+  });
+  panel.querySelector("#mma-profile-reset")?.addEventListener("click", () => {
+    localStorage.removeItem(PROFILE_PHOTO_KEY);
+    closePanels();
+    applyProfile();
+  });
+  panel.querySelector("#mma-profile-close")?.addEventListener("click", closePanels);
+}
+function applyProfile() {
+  const card = document.querySelector<HTMLElement>(".me-profile-card");
+  if (!card) return;
+  const nameEl = card.querySelector<HTMLElement>(".me-profile-name");
+  if (nameEl && nameEl.textContent !== profileName()) nameEl.textContent = profileName();
+  const photo = localStorage.getItem(PROFILE_PHOTO_KEY);
+  const logo = card.querySelector<HTMLElement>(".me-profile-logo");
+  if (logo && photo && logo.tagName !== "IMG") {
+    const img = document.createElement("img");
+    img.className = "me-profile-logo";
+    img.src = photo;
+    img.alt = "Foto profil";
+    img.style.borderRadius = "50%";
+    img.style.objectFit = "cover";
+    logo.replaceWith(img);
+  }
+  if (!card.dataset.mmaProfile) {
+    card.dataset.mmaProfile = "1";
+    card.style.cursor = "pointer";
+    card.title = "Ketuk untuk ubah profil";
+    card.addEventListener("click", openProfileEditor);
+  }
+}
 function hideNonClaude() {
   document.querySelectorAll<HTMLElement>("button, [role='tab'], .wx-nav-item, .provider-tab").forEach((n) => {
     const text = (n.textContent ?? "").trim();
@@ -283,10 +318,11 @@ function init() {
   document.body.appendChild(fab);
   fab.querySelector("#mma-switch")?.addEventListener("click", openSwitcher);
   fab.querySelector("#mma-group")?.addEventListener("click", openGroup);
-  const obs = new MutationObserver(() => { injectProxyPicker(); hideNonClaude(); });
+  const obs = new MutationObserver(() => { hideNonClaude(); hideMenus(); applyProfile(); });
   obs.observe(document.body, { childList: true, subtree: true });
-  injectProxyPicker();
   hideNonClaude();
+  hideMenus();
+  applyProfile();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
 else init();

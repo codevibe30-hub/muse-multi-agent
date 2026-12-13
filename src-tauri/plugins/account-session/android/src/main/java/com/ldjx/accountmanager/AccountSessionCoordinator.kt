@@ -6,6 +6,12 @@ import app.tauri.plugin.JSObject
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicLong
 
+data class SwitcherAccount(
+    val providerId: String,
+    val uuid: String,
+    val alias: String,
+)
+
 data class AndroidAccountSessionSpec(
     val providerId: String,
     val providerName: String,
@@ -20,6 +26,7 @@ data class AndroidAccountSessionSpec(
     val switchSeq: Long,
     val viewInstanceId: Long,
     val isColdStart: Boolean,
+    val switcherAccounts: List<SwitcherAccount> = emptyList(),
 )
 
 object AccountSessionCoordinator {
@@ -305,6 +312,17 @@ object AccountSessionCoordinator {
             put("message", message)
         }
         ch.send(obj)
+    }
+
+    fun emitSwitchAccountRequested(providerId: String, uuid: String) {
+        val ch = synchronized(lock) { eventChannel } ?: return
+        ch.send(
+            JSObject().apply {
+                put("kind", "switchAccountRequested")
+                put("providerId", providerId)
+                put("uuid", uuid)
+            },
+        )
     }
 
     fun emitSessionLoggedOut(spec: AndroidAccountSessionSpec) {

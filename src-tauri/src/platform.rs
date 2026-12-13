@@ -3637,11 +3637,11 @@ pub fn new_reqwest_client_builder() -> reqwest::ClientBuilder {
 
 fn classify_proxy_probe_status(code: u16) -> Result<(), String> {
   match code {
-    407 => Err("代理鉴权失败 (HTTP 407)".to_string()),
-    451 => Err("地区受限不可用 (HTTP 451)".to_string()),
-    403 => Err("被目标站拦截或地区封锁 (HTTP 403)".to_string()),
-    429 => Err("出口 IP 被限流 (HTTP 429)".to_string()),
-    500..=599 => Err(format!("上游或目标站异常 (HTTP {code})")),
+    407 => Err("Autentikasi proxy gagal (HTTP 407)".to_string()),
+    451 => Err("Tidak bisa dipakai, wilayah dibatasi (HTTP 451)".to_string()),
+    403 => Err("Diblokir situs tujuan atau wilayah (HTTP 403)".to_string()),
+    429 => Err("IP keluar kena batas laju (HTTP 429)".to_string()),
+    500..=599 => Err(format!("Server proxy/situs tujuan bermasalah (HTTP {code})")),
     _ => Ok(()),
   }
 }
@@ -3649,11 +3649,11 @@ fn classify_proxy_probe_status(code: u16) -> Result<(), String> {
 pub async fn test_account_proxy(target_url: &str, raw_proxy: &str) -> Result<ProxyTestResult, String> {
   let proxy_opt = parse_account_proxy(raw_proxy)?;
   let parsed_target = url::Url::parse(target_url.trim())
-    .map_err(|_| "目标服务入口地址无效".to_string())?;
+    .map_err(|_| "Alamat layanan tujuan tidak valid".to_string())?;
   let target_host = parsed_target
     .host_str()
     .filter(|h| !h.is_empty())
-    .ok_or_else(|| "目标服务缺少主机名".to_string())?
+    .ok_or_else(|| "Layanan tujuan tidak punya nama host".to_string())?
     .to_string();
   let used_proxy = proxy_opt.is_some();
 
@@ -3667,13 +3667,13 @@ pub async fn test_account_proxy(target_url: &str, raw_proxy: &str) -> Result<Pro
   if let Some(ref proxy_url) = proxy_opt {
     let effective = crate::proxy_bridge::resolve_local_http_proxy(proxy_url)?;
     let proxy = reqwest::Proxy::all(effective.as_str())
-      .map_err(|e| format!("构造代理客户端失败: {e}"))?;
+      .map_err(|e| format!("Gagal membuat klien proxy: {e}"))?;
     builder = builder.proxy(proxy);
   }
 
   let client = builder
     .build()
-    .map_err(|e| format!("初始化测速客户端失败: {e}"))?;
+    .map_err(|e| format!("Gagal menyiapkan klien tes: {e}"))?;
 
   let send_probe = |use_get: bool| {
     if use_get {
@@ -3732,22 +3732,22 @@ where
   F: Fn(bool) -> Fut,
   Fut: std::future::Future<Output = Result<reqwest::Response, reqwest::Error>>,
 {
-  let prefix = if used_proxy { "代理连通" } else { "系统网络连通" };
-  let err_prefix = if used_proxy { "代理不可用" } else { "连接失败" };
+  let prefix = if used_proxy { "Proxy terhubung" } else { "Jaringan sistem terhubung" };
+  let err_prefix = if used_proxy { "Proxy tidak bisa dipakai" } else { "Koneksi gagal" };
 
   let resp = match cold_res {
     Ok(r) => r,
     Err(err) => {
       let reason = if err.is_timeout() {
-        "连接超时".to_string()
+        "Koneksi kehabisan waktu (timeout)".to_string()
       } else if err.is_connect() {
         if used_proxy {
-          "无法连接到代理或代理握手失败".to_string()
+          "Tidak bisa menyambung ke proxy atau jabat tangan proxy gagal".to_string()
         } else {
-          "无法连接到目标服务器".to_string()
+          "Tidak bisa menyambung ke server tujuan".to_string()
         }
       } else {
-        format!("请求失败: {err}")
+        format!("Permintaan gagal: {err}")
       };
       return Ok(ProxyTestResult {
         ok: false,
@@ -3755,7 +3755,7 @@ where
         status_code: None,
         target_host,
         used_proxy,
-        message: format!("{err_prefix}（{reason}，耗时 {cold_ms} ms）"),
+        message: format!("{err_prefix}({reason}, butuh {cold_ms} ms)"),
         exit_ip: None,
         exit_location: None,
         route_label: None,
@@ -3784,7 +3784,7 @@ where
       status_code: Some(code),
       target_host,
       used_proxy,
-      message: format!("{err_prefix} · {reason}（耗时 {cold_ms} ms）"),
+      message: format!("{err_prefix} · {reason} (butuh {cold_ms} ms)"),
       exit_ip: None,
       exit_location: None,
       route_label: None,
@@ -3811,7 +3811,7 @@ where
         target_host: target_host.clone(),
         used_proxy,
         message: format!(
-          "{prefix} · {target_host} · 延迟 {latency_ms}ms（首连 {cold_ms}ms · HTTP {warm_code}）"
+          "{prefix} · {target_host} · latensi {latency_ms}ms (sambungan pertama {cold_ms}ms · HTTP {warm_code})"
         ),
         exit_ip: None,
         exit_location: None,
@@ -3827,7 +3827,7 @@ where
     status_code: Some(code),
     target_host: target_host.clone(),
     used_proxy,
-    message: format!("{prefix} · {target_host} · 首连 {latency_ms}ms (HTTP {code})"),
+    message: format!("{prefix} · {target_host} · sambungan pertama {latency_ms}ms (HTTP {code})"),
     exit_ip: None,
     exit_location: None,
     route_label: None,
@@ -3842,8 +3842,8 @@ async fn probe_generate_204(
   url: &str,
   used_proxy: bool,
 ) -> (ProxyTestResult, bool) {
-  let prefix = if used_proxy { "代理连通" } else { "系统网络连通" };
-  let err_prefix = if used_proxy { "代理不可用" } else { "连接失败" };
+  let prefix = if used_proxy { "Proxy terhubung" } else { "Jaringan sistem terhubung" };
+  let err_prefix = if used_proxy { "Proxy tidak bisa dipakai" } else { "Koneksi gagal" };
   let target_host = url::Url::parse(url)
     .ok()
     .and_then(|u| u.host_str().map(str::to_string))
@@ -3858,15 +3858,15 @@ async fn probe_generate_204(
     Err(err) => {
       let should_fallback = err.is_timeout() || (err.is_connect() && cold_ms >= 300);
       let reason = if err.is_timeout() {
-        "连接超时".to_string()
+        "Koneksi kehabisan waktu (timeout)".to_string()
       } else if err.is_connect() {
         if used_proxy {
-          "无法连接到代理或代理握手失败".to_string()
+          "Tidak bisa menyambung ke proxy atau jabat tangan proxy gagal".to_string()
         } else {
-          "无法连接到测速服务器".to_string()
+          "Tidak bisa menyambung ke server tes kecepatan".to_string()
         }
       } else {
-        format!("请求失败: {err}")
+        format!("Permintaan gagal: {err}")
       };
       return (
         ProxyTestResult {
@@ -3875,7 +3875,7 @@ async fn probe_generate_204(
           status_code: None,
           target_host,
           used_proxy,
-          message: format!("{err_prefix}（{reason}，耗时 {cold_ms} ms）"),
+          message: format!("{err_prefix}({reason}, butuh {cold_ms} ms)"),
           exit_ip: None,
           exit_location: None,
           route_label: None,
@@ -3896,7 +3896,7 @@ async fn probe_generate_204(
         status_code: Some(code),
         target_host,
         used_proxy,
-        message: format!("{err_prefix} · {reason}（耗时 {cold_ms} ms）"),
+        message: format!("{err_prefix} · {reason} (butuh {cold_ms} ms)"),
         exit_ip: None,
         exit_location: None,
         route_label: None,
@@ -3921,7 +3921,7 @@ async fn probe_generate_204(
           status_code: Some(warm_code),
           target_host,
           used_proxy,
-          message: format!("{prefix} · 延迟 {latency_ms}ms（首连 {cold_ms}ms）"),
+          message: format!("{prefix} · latensi {latency_ms}ms (sambungan pertama {cold_ms}ms)"),
           exit_ip: None,
           exit_location: None,
           route_label: None,
@@ -3939,7 +3939,7 @@ async fn probe_generate_204(
       status_code: Some(code),
       target_host,
       used_proxy,
-      message: format!("{prefix} · 首连 {latency_ms}ms (HTTP {code})"),
+      message: format!("{prefix} · sambungan pertama {latency_ms}ms (HTTP {code})"),
       exit_ip: None,
       exit_location: None,
       route_label: None,
@@ -3962,13 +3962,13 @@ pub async fn test_proxy_node_latency(raw_proxy: &str) -> Result<ProxyTestResult,
   if let Some(ref proxy_url) = proxy_opt {
     let effective = crate::proxy_bridge::resolve_local_http_proxy(proxy_url)?;
     let proxy = reqwest::Proxy::all(effective.as_str())
-      .map_err(|e| format!("构造代理客户端失败: {e}"))?;
+      .map_err(|e| format!("Gagal membuat klien proxy: {e}"))?;
     builder = builder.proxy(proxy);
   }
 
   let client = builder
     .build()
-    .map_err(|e| format!("初始化测速客户端失败: {e}"))?;
+    .map_err(|e| format!("Gagal menyiapkan klien tes: {e}"))?;
 
   let (primary_res, should_fallback) =
     probe_generate_204(&client, PROXY_LATENCY_PROBE_PRIMARY, used_proxy).await;
