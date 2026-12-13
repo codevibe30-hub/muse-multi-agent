@@ -155,7 +155,7 @@ fn builtin_web_provider(id: &str, name: &str, entry: &str, allowed_hosts: &[&str
 }
 
 pub fn builtin_provider_specs() -> Vec<ProviderSpec> {
-  vec![
+  let mut specs = vec![
     ProviderSpec {
       info: ProviderInfo {
         id: ProviderId::muse(),
@@ -329,7 +329,9 @@ pub fn builtin_provider_specs() -> Vec<ProviderSpec> {
         "idmsa.apple.com".to_string(),
       ],
     },
-  ]
+  ];
+  specs.retain(|p| p.info.id == ProviderId::muse());
+  specs
 }
 
 static CUSTOM_PROVIDERS_REGISTRY: OnceLock<RwLock<Vec<ProviderSpec>>> = OnceLock::new();
