@@ -565,7 +565,7 @@ export const indonesian = {
   "添加中...": "Menambahkan...",
   "+ 添加自定义站点": "+ Tambah situs khusus",
   "暂未添加自定义站点": "Belum ada situs khusus",
-  "自定义隔离网页站点": "Situs terisolasi khusus",
+  "自定义隔离网页站点": "Situs terisolasi kustom",
   "添加任意 AI 网站（需 HTTPS），享受多号 Cookie 隔离与独立代理路由。": "Tambahkan situs AI HTTPS apa pun dengan cookie terpisah dan perutean proxy untuk setiap akun.",
   "常用站点预设：": "Preset situs:",
   "站点名称（如 ChatGPT）": "Nama situs (mis. ChatGPT)",

@@ -3152,6 +3152,10 @@ function renderDesktopQuickMenu(state: ManagerSnapshot): string {
         )
         .join("")}
       <div class="wx-plus-divider"></div>
+      <button class="wx-plus-item" data-desktop-quick-action="custom-provider" type="button">
+        <span class="wx-plus-icon">${ICON_PLUS}</span>
+        <span>${tHtml("添加自定义 AI 站点")}</span>
+      </button>
       <button class="wx-plus-item" data-desktop-quick-action="proxy-pool" type="button">
         <span class="wx-plus-icon">${ICON_POOL_RAIL}</span>
         <span>${tHtml("管理代理池")}</span>
@@ -3730,6 +3734,7 @@ function renderDesktopContactsTab(
       <button id="sort-quota-btn" class="wx-tool-chip" title="${tHtml("按剩余额度降序排列 {0}", escapeHtml(localizeProviderShortName(provider)))}" type="button">${ICON_SORT}<span>${tHtml("额度排序")}</span></button>
       <button id="sync-all-btn" class="wx-tool-chip" title="${tHtml("刷新全平台可用额度")}" type="button">${ICON_REFRESH}<span>${tHtml("刷额度")}</span></button>
       <button id="open-dashboard-btn" class="wx-tool-chip ${alertCount > 0 ? "has-alert" : ""}" title="${tHtml("额度与登录态总览看板")}" type="button"><span>${tHtml("总览")}</span>${alertCount > 0 ? `<span class="wx-tool-alert-dot">${alertCount > 99 ? "99+" : alertCount}</span>` : ""}</button>
+      <button class="wx-tool-chip" data-desktop-quick-action="custom-provider" title="${tHtml("添加自定义隔离网页站点")}" type="button">${ICON_PLUS}<span>${tHtml("自定义站点")}</span></button>
     </div>
     <div class="wx-contacts-scroll-body">
       ${sectionsHtml}
@@ -9212,6 +9217,15 @@ function renderMobileMeTab(state: ManagerSnapshot): string {
             ${collectDashboardAlertItems(state).length > 0 ? `<span class="me-update-badge">${tHtml("{0} 提醒", collectDashboardAlertItems(state).length)}</span>` : ""}
             <span class="me-cell-arrow">›</span>
           </button>
+          <button id="open-custom-provider-btn" class="me-cell" type="button">
+            <span class="me-cell-icon">${ICON_PLUS}</span>
+            <span class="me-cell-main">
+              <span class="me-cell-label">${tHtml("自定义隔离网页站点")}</span>
+              <span class="me-cell-sub">${tHtml("添加 ChatGPT / Claude / Gemini 或任意 AI 网站")}</span>
+            </span>
+            <span class="me-cell-val">${(state.customProviders ?? []).length}</span>
+            <span class="me-cell-arrow">›</span>
+          </button>
           <button id="open-notes-mobile-btn" class="me-cell" type="button">
             <span class="me-cell-icon">${ICON_NOTEBOOK_SM}</span>
             <span class="me-cell-main">
@@ -11913,11 +11927,12 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
 function render(): void {
   const root = document.querySelector<HTMLElement>("#app");
   if (!root || !snapshot) return;
-  // Muse Multi Agent: hanya Muse yang tampil; provider lain dan agen eksternal disembunyikan total.
-  snapshot.providers = snapshot.providers.filter((p) => p.id === "muse");
-  snapshot.accounts = snapshot.accounts.filter((a) => a.providerId === "muse");
+  // Muse Multi Agent: provider bawaan hanya Muse; situs terisolasi kustom pilihan pengguna tetap tampil. Agen eksternal disembunyikan total.
+  snapshot.providers = snapshot.providers.filter((p) => p.id === "muse" || p.isCustom);
+  snapshot.accounts = snapshot.accounts.filter(
+    (a) => a.providerId === "muse" || a.providerId.startsWith("custom-")
+  );
   snapshot.externalAgents = [];
-  snapshot.customProviders = [];
   const sameModal = modal.kind !== "none" && modal.kind === lastRenderedModalKind;
   saveScrollPosition(sameModal);
 

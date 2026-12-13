@@ -7,19 +7,24 @@ type Snapshot = { accounts: Account[]; activeAccount: { providerId: string; uuid
 
 
 const css = `
-#mma-fab{position:fixed;right:14px;bottom:86px;z-index:99990;display:flex;flex-direction:column;gap:8px}
-#mma-fab button{border:0;border-radius:999px;padding:11px 16px;font:600 13px system-ui;background:#2563eb;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer}
-#mma-fab button.alt{background:#111827}
-.mma-panel{position:fixed;inset:auto 0 0 0;z-index:99991;background:#0f172a;color:#f8fafc;border-radius:20px 20px 0 0;padding:18px;max-height:78vh;overflow:auto;font-family:system-ui;box-shadow:0 -10px 40px rgba(0,0,0,.5)}
-.mma-panel h3{margin:0 0 12px;font-size:17px}
-.mma-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1px solid #1e293b;border-radius:14px;margin-bottom:8px;background:#111c33;cursor:pointer}
-.mma-row.active{border-color:#2563eb}
-.mma-panel input{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #334155;background:#020617;color:#f8fafc;margin-bottom:8px}
-.mma-btn{border:0;border-radius:12px;padding:11px 16px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer}
-.mma-btn.ghost{background:#1e293b}
-.mma-msg{padding:8px 10px;border-radius:12px;background:#111c33;margin-bottom:6px;font-size:14px;white-space:pre-wrap;word-break:break-word}
+#mma-fab{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:99990;display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+#mma-fab button{border:0;border-radius:999px;min-height:48px;padding:12px 20px;font:700 14px system-ui;background:rgba(37,99,235,.78);color:#fff;backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);border:1px solid rgba(255,255,255,.28);box-shadow:0 8px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35);touch-action:none;user-select:none;cursor:pointer;transition:transform .12s ease}
+#mma-fab button:active{transform:scale(.96)}
+#mma-fab button.alt{background:rgba(18,24,38,.62);color:#f4f7fc;border:1px solid rgba(255,255,255,.22)}
+.mma-panel{position:fixed;inset:auto 0 0 0;z-index:99991;background:rgba(16,22,38,.78);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);color:#f4f7fc;border-top:1px solid rgba(255,255,255,.22);border-radius:22px 22px 0 0;padding:22px 18px calc(env(safe-area-inset-bottom,0px) + 18px);max-height:80vh;overflow:auto;font-family:system-ui;box-shadow:0 -12px 44px rgba(0,0,0,.55)}
+.mma-panel::before{content:"";display:block;width:44px;height:5px;border-radius:999px;background:#2e3c58;margin:-8px auto 14px}
+.mma-panel h3{margin:0 0 12px;font-size:18px;font-weight:750}
+.mma-panel{animation:mma-slide-up .3s cubic-bezier(.22,1,.36,1) both}@keyframes mma-slide-up{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}@media (prefers-reduced-motion:reduce){.mma-panel{animation:none}}#mma-ar-msgs{max-height:38vh;overflow-y:auto;scroll-behavior:smooth;padding-right:2px}#mma-new-msg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 150px);z-index:99992;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:10px 18px;background:rgba(37,99,235,.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;font:700 13px system-ui;box-shadow:0 8px 24px rgba(0,0,0,.45);cursor:pointer}.mma-row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:54px;padding:13px 14px;border:1px solid #212c42;border-radius:14px;margin-bottom:9px;background:rgba(255,255,255,.06);cursor:pointer}
+.mma-row:active{background:#182034}
+.mma-row.active{border-color:#3b82f6;background:#1a2a47}
+.mma-panel input{width:100%;box-sizing:border-box;min-height:46px;padding:12px 14px;border-radius:12px;border:1px solid #2e3c58;background:#0b0f17;color:#f4f7fc;margin-bottom:9px;font-size:14px}
+.mma-panel input:focus{outline:none;border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.25)}
+.mma-btn{border:0;border-radius:12px;min-height:44px;padding:11px 18px;background:#2563eb;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+.mma-btn:active{transform:scale(.97)}
+.mma-btn.ghost{background:#182034;color:#f4f7fc;border:1px solid #2e3c58}
+.mma-msg{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);margin-bottom:7px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .mma-msg b{color:#93c5fd}
-.mma-note{font-size:12px;color:#94a3b8;margin:8px 0}
+.mma-note{font-size:12.5px;color:#a3b0c4;margin:8px 0;line-height:1.55}
 .ok{color:#4ade80}.err{color:#f87171}
 `;
 const style = document.createElement("style");
@@ -128,11 +133,23 @@ function openGroup() {
   const msgs = panel.querySelector("#mma-ar-msgs") as HTMLElement;
   const members = panel.querySelector("#mma-ar-members") as HTMLElement;
   const list = panel.querySelector("#mma-ar-list") as HTMLElement;
-  const addMsg = (name: string, text: string) => {
+  const newMsgBtn = el(`<button id="mma-new-msg" type="button" style="display:none">Pesan baru ↓</button>`);
+  panel.appendChild(newMsgBtn);
+  const nearBottom = () => msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight <= 160;
+  const scrollMsgsBottom = (smooth = true) => {
+    msgs.scrollTo({ top: msgs.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+    newMsgBtn.style.display = "none";
+  };
+  newMsgBtn.addEventListener("click", () => scrollMsgsBottom());
+  msgs.addEventListener("scroll", () => { if (nearBottom()) newMsgBtn.style.display = "none"; });
+  const addMsg = (name: string, text: string, force = false) => {
+    const wasNear = force || nearBottom();
     const m = el(`<div class="mma-msg"><b></b> <span></span></div>`);
     (m.querySelector("b") as HTMLElement).textContent = name;
     (m.querySelector("span") as HTMLElement).textContent = text;
     msgs.appendChild(m);
+    if (wasNear) requestAnimationFrame(() => scrollMsgsBottom(!force));
+    else newMsgBtn.style.display = "block";
   };
   const renderList = () => {
     list.innerHTML = arGroups.length === 0
@@ -186,7 +203,8 @@ function openGroup() {
       saveGroups(); renderList();
       members.textContent = "Peserta " + realCode + ": " + arMembers.get(realCode);
       msgs.innerHTML = "";
-      for (const m of r.recentMessages ?? []) addMsg(m.name ?? "?", m.text ?? "");
+      for (const m of r.recentMessages ?? []) addMsg(m.name ?? "?", m.text ?? "", true);
+      requestAnimationFrame(() => scrollMsgsBottom(false));
       window.clearInterval(arPoll);
       arPoll = window.setInterval(poll, 6000);
     } catch (e) { alert("Gagal gabung grup: " + String(e)); }
@@ -209,7 +227,7 @@ function openGroup() {
     input.value = "";
     try {
       await arCall("room_send", { code: arActive, name: arName, text });
-      addMsg(arName, text);
+      addMsg(arName, text, true);
     } catch (e) { alert("Gagal kirim: " + String(e)); }
   });
 }
@@ -313,12 +331,86 @@ function hideNonClaude() {
   });
 }
 
+const chatMsgCounts = new Map<string, number>();
+let chatCheckQueued = false;
+function checkGroupChatScroll() {
+  if (chatCheckQueued) return;
+  chatCheckQueued = true;
+  requestAnimationFrame(() => {
+    chatCheckQueued = false;
+    document.querySelectorAll<HTMLElement>(".group-messages[data-chat-scroll-key]").forEach((msgEl) => {
+      const key = msgEl.dataset.chatScrollKey ?? "";
+      const count = msgEl.querySelectorAll(".group-msg").length;
+      const prev = chatMsgCounts.get(key);
+      chatMsgCounts.set(key, count);
+      if (prev === undefined) {
+        msgEl.scrollTop = msgEl.scrollHeight;
+        return;
+      }
+      if (count <= prev) return;
+      const distance = msgEl.scrollHeight - msgEl.scrollTop - msgEl.clientHeight;
+      if (distance <= 220) {
+        msgEl.scrollTo({ top: msgEl.scrollHeight, behavior: "smooth" });
+        document.querySelector("#mma-new-msg")?.remove();
+      } else if (!document.querySelector("#mma-new-msg")) {
+        const btn = el(`<button id="mma-new-msg" type="button">Pesan baru ↓</button>`);
+        btn.addEventListener("click", () => {
+          msgEl.scrollTo({ top: msgEl.scrollHeight, behavior: "smooth" });
+          btn.remove();
+        });
+        document.body.appendChild(btn);
+      }
+    });
+  });
+}
+function makeFabDraggable(fab: HTMLElement) {
+  try {
+    const saved = JSON.parse(localStorage.getItem("mma_fab_pos") ?? "null");
+    if (saved && typeof saved.left === "number") {
+      fab.style.left = saved.left + "px";
+      fab.style.top = saved.top + "px";
+      fab.style.right = "auto";
+      fab.style.bottom = "auto";
+    }
+  } catch { /* posisi bawaan */ }
+  let startX = 0, startY = 0, origLeft = 0, origTop = 0, dragging = false, moved = false;
+  fab.addEventListener("pointerdown", (ev) => {
+    const rect = fab.getBoundingClientRect();
+    startX = ev.clientX; startY = ev.clientY;
+    origLeft = rect.left; origTop = rect.top;
+    dragging = true; moved = false;
+  });
+  window.addEventListener("pointermove", (ev) => {
+    if (!dragging) return;
+    const dx = ev.clientX - startX, dy = ev.clientY - startY;
+    if (!moved && Math.hypot(dx, dy) < 8) return;
+    moved = true;
+    const rect = fab.getBoundingClientRect();
+    const left = Math.min(Math.max(6, origLeft + dx), window.innerWidth - rect.width - 6);
+    const top = Math.min(Math.max(6, origTop + dy), window.innerHeight - rect.height - 6);
+    fab.style.left = left + "px";
+    fab.style.top = top + "px";
+    fab.style.right = "auto";
+    fab.style.bottom = "auto";
+  });
+  window.addEventListener("pointerup", () => {
+    if (!dragging) return;
+    dragging = false;
+    if (moved) {
+      const rect = fab.getBoundingClientRect();
+      localStorage.setItem("mma_fab_pos", JSON.stringify({ left: rect.left, top: rect.top }));
+      fab.dataset.mmaDragged = "1";
+      window.setTimeout(() => delete fab.dataset.mmaDragged, 250);
+    }
+  });
+}
 function init() {
   const fab = el(`<div id="mma-fab"><button id="mma-switch">Ganti Akun</button><button id="mma-group" class="alt">Grup</button></div>`);
   document.body.appendChild(fab);
-  fab.querySelector("#mma-switch")?.addEventListener("click", openSwitcher);
-  fab.querySelector("#mma-group")?.addEventListener("click", openGroup);
-  const obs = new MutationObserver(() => { hideNonClaude(); hideMenus(); applyProfile(); });
+  makeFabDraggable(fab);
+  fab.querySelector("#mma-switch")?.addEventListener("click", () => { if (!fab.dataset.mmaDragged) openSwitcher(); });
+  fab.querySelector("#mma-group")?.addEventListener("click", () => { if (!fab.dataset.mmaDragged) openGroup(); });
+  const obs = new MutationObserver(() => { hideNonClaude(); hideMenus(); applyProfile(); checkGroupChatScroll(); });
   obs.observe(document.body, { childList: true, subtree: true });
   hideNonClaude();
   hideMenus();

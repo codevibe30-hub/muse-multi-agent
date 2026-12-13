@@ -12126,3 +12126,175 @@ body.wx-col-resizing * {
   color: var(--danger);
   word-break: break-word;
 }
+
+/* ===== Muse Multi Agent v0.0.3 — poles UX/UI =====
+   Tema konsisten (gelap/terang lewat variabel), jarak rapi,
+   area sentuh nyaman jari, ruang bawah untuk tombol melayang. */
+:root {
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-soft: rgba(37, 99, 235, 0.12);
+}
+:root[data-theme="dark"] {
+  --rail-bg: #0b0f17;
+  --rail-hover: #161e2d;
+  --rail-active: #1b2a47;
+  --list-bg: #121826;
+  --stage-bg: #0b0f17;
+  --card-hover: #182034;
+  --card-active: #1a2a47;
+  --card-active-border: #2e538d;
+  --border: #212c42;
+  --border-strong: #2e3c58;
+  --text-main: #f4f7fc;
+  --text-sub: #a3b0c4;
+  --text-muted: #6e7d94;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --primary-soft: rgba(59, 130, 246, 0.2);
+}
+
+/* Permukaan yang tadinya putih keras ikut tema */
+.modal-card { background: var(--list-bg); }
+.modal-input { background: var(--stage-bg); }
+.modal-input:focus { background: var(--list-bg); }
+.btn { background: var(--list-bg); }
+
+/* Kepala halaman seluler */
+.mobile-im-header { padding: 14px 16px 12px; }
+.mobile-im-title { font-size: 20px; font-weight: 750; }
+.mobile-plus-btn {
+  width: 40px; height: 40px; min-width: 40px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--stage-bg);
+  border: 1px solid var(--border);
+}
+.mobile-plus-btn:active { background: var(--card-hover); transform: scale(0.96); }
+
+/* Ruang bawah daftar: tombol melayang tidak menutupi isi terakhir */
+.qq-group-list { padding: 12px 12px 156px; gap: 12px; }
+.me-scroll-content { padding-bottom: 156px !important; }
+.mobile-im-scroll { padding-bottom: 8px; }
+.im-chat-list { padding-bottom: 140px; }
+
+/* Kartu dan baris menu: jarak lega, sentuh nyaman */
+.qq-section, .me-section { border-radius: 16px; }
+.qq-section-head { min-height: 54px; padding: 12px 14px; gap: 10px; }
+.qq-section-title { font-size: 15px; font-weight: 700; }
+.qq-head-add-btn { width: 36px; height: 36px; border-radius: 10px; }
+.qq-head-add-btn:active { background: var(--card-hover); transform: scale(0.95); }
+.qq-section-body { padding: 8px 10px 10px; gap: 8px; }
+.me-cell { min-height: 58px; padding: 13px 16px; gap: 13px; transition: background 0.12s ease; }
+.me-cell-icon { width: 34px; height: 34px; border-radius: 10px; }
+.me-cell-label { font-size: 14.5px; font-weight: 620; line-height: 1.3; }
+.me-cell-sub { font-size: 12px; line-height: 1.4; }
+.im-chat-row { min-height: 66px; padding: 12px 16px; gap: 13px; transition: background 0.12s ease; }
+.im-chat-name { font-size: 15px; }
+.im-chat-preview { font-size: 12.5px; line-height: 1.4; }
+
+/* Keadaan kosong yang enak dilihat */
+.qq-empty-hint {
+  padding: 20px 14px; margin: 2px;
+  border: 1px dashed var(--border-strong); border-radius: 12px;
+  font-size: 13px; line-height: 1.55; color: var(--text-sub);
+  text-align: center;
+}
+
+/* Navigasi bawah: aktif jelas */
+.mobile-bottom-nav { padding: 8px 10px calc(env(safe-area-inset-bottom, 0px) + 8px); gap: 6px; }
+.mobile-nav-item {
+  min-height: 52px; padding: 6px 2px; border-radius: 14px; gap: 3px;
+  font-size: 11.5px; font-weight: 600; transition: background 0.15s ease, color 0.15s ease;
+}
+.mobile-nav-item.active { background: var(--primary-soft); color: var(--primary); }
+.mobile-nav-item:active { transform: scale(0.97); }
+
+/* Modal: rapi, tombol utama jelas, mudah ditutup */
+.modal-card { border-radius: 20px; padding: 20px; gap: 14px; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35); }
+.modal-title { font-size: 17px; font-weight: 750; letter-spacing: -0.01em; }
+.modal-desc { font-size: 13px; line-height: 1.6; }
+.modal-input { height: 46px; padding: 0 14px; border-radius: 12px; font-size: 14px; }
+.modal-footer { gap: 10px; margin-top: 6px; }
+.modal-footer .btn, .modal-footer button { min-height: 44px; padding: 0 18px; border-radius: 12px; font-size: 14px; font-weight: 650; }
+.btn { min-height: 38px; border-radius: 10px; font-weight: 600; }
+.btn:active, .mini-btn:active { transform: scale(0.97); }
+
+/* ===== v0.0.3 glassmorphism + interaktif ===== */
+body {
+  background:
+    radial-gradient(110% 70% at 8% -10%, rgba(124, 58, 237, 0.34), transparent 55%),
+    radial-gradient(100% 65% at 105% 8%, rgba(13, 148, 136, 0.30), transparent 55%),
+    radial-gradient(120% 80% at 50% 115%, rgba(37, 99, 235, 0.28), transparent 60%),
+    linear-gradient(160deg, #0d1120 0%, #0a0e18 55%, #0c1220 100%);
+  background-attachment: fixed;
+}
+:root:not([data-theme="dark"]) body {
+  background:
+    radial-gradient(110% 70% at 8% -10%, rgba(167, 139, 250, 0.38), transparent 55%),
+    radial-gradient(100% 65% at 105% 8%, rgba(94, 234, 212, 0.36), transparent 55%),
+    radial-gradient(120% 80% at 50% 115%, rgba(147, 197, 253, 0.38), transparent 60%),
+    linear-gradient(160deg, #eef1fb 0%, #e8eef8 55%, #eef4f2 100%);
+  background-attachment: fixed;
+}
+html, body, #app, .desktop-shell, .mobile-im-shell, .mobile-im-body,
+.mobile-im-scroll, .qq-group-list, .me-scroll-content, .wx-contacts-scroll-body {
+  background: transparent;
+}
+:root[data-theme="dark"] {
+  --list-bg: rgba(20, 27, 44, 0.66);
+  --stage-bg: rgba(13, 18, 32, 0.45);
+  --rail-bg: rgba(15, 20, 34, 0.55);
+  --card-hover: rgba(38, 50, 76, 0.55);
+  --card-active: rgba(37, 64, 120, 0.55);
+  --border: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.20);
+}
+:root:not([data-theme="dark"]) {
+  --list-bg: rgba(255, 255, 255, 0.62);
+  --stage-bg: rgba(255, 255, 255, 0.35);
+  --rail-bg: rgba(255, 255, 255, 0.45);
+  --card-hover: rgba(255, 255, 255, 0.75);
+  --card-active: rgba(219, 234, 254, 0.75);
+  --border: rgba(15, 23, 42, 0.10);
+  --border-strong: rgba(15, 23, 42, 0.18);
+}
+/* Kaca buram: permukaan besar saja (daftar panjang tanpa blur demi performa) */
+.mobile-im-header, .mobile-bottom-nav, .modal-card, .mobile-quick-menu,
+.service-rail, .qq-section, .me-section {
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.qq-section, .me-section { background: var(--list-bg); }
+.im-chat-row, .me-cell { background: transparent; }
+.im-chat-list { background: var(--list-bg); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
+.me-cell-icon, .qq-head-add-btn, .mobile-plus-btn {
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid var(--border);
+}
+.modal-input { background: rgba(0, 0, 0, 0.18); }
+:root:not([data-theme="dark"]) .modal-input { background: rgba(255, 255, 255, 0.55); }
+
+/* Interaktif: masuk halus, umpan balik tekan */
+@keyframes mma-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes mma-pop { from { opacity: 0; transform: translateY(16px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.mobile-im-body > *, .qq-section, .me-section { animation: mma-rise 0.32s ease both; }
+.qq-group-list > *:nth-child(2), .me-scroll-content > *:nth-child(2) { animation-delay: 0.04s; }
+.qq-group-list > *:nth-child(3), .me-scroll-content > *:nth-child(3) { animation-delay: 0.08s; }
+.qq-group-list > *:nth-child(4), .me-scroll-content > *:nth-child(4) { animation-delay: 0.12s; }
+.qq-group-list > *:nth-child(n+5), .me-scroll-content > *:nth-child(n+5) { animation-delay: 0.16s; }
+.modal-card { animation: mma-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+button, .me-cell, .im-chat-row, .qq-section-head, .mobile-nav-item {
+  transition: transform 0.12s ease, background 0.15s ease, filter 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+button:active, .me-cell:active, .im-chat-row:active, .qq-section-head:active {
+  transform: scale(0.985); filter: brightness(1.12);
+}
+.mobile-nav-item.active .mobile-nav-icon { transform: translateY(-1px) scale(1.08); }
+.mobile-nav-icon { transition: transform 0.18s ease; }
+.group-messages { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
