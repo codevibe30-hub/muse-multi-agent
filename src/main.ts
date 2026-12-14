@@ -12044,6 +12044,10 @@ function render(): void {
               <span class="mobile-nav-icon">${ICON_CONTACTS}</span>
               <span class="mobile-nav-label">${tHtml("联系人")}</span>
             </button>
+            <button class="mobile-nav-item" data-mma-nav-switch type="button" aria-label="Ganti Akun">
+              <span class="mobile-nav-icon">${ICON_SYNC}</span>
+              <span class="mobile-nav-label">Ganti Akun</span>
+            </button>
             <button class="mobile-nav-item ${mobileTab === "me" ? "active" : ""}" data-mobile-tab="me" type="button">
               <span class="mobile-nav-icon">${ICON_ME}${hasAppUpdate ? `<span class="update-dot" aria-hidden="true"></span>` : ""}</span>
               <span class="mobile-nav-label">${tHtml("我")}</span>

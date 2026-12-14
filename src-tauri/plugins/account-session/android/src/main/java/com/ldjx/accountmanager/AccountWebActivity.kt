@@ -1178,9 +1178,38 @@ class AccountWebActivity : AppCompatActivity() {
         ).toInt()
     }
 
+
+    // Stringers design-md/linear: canvas #0E0E10, surface #161618/#1D1D20,
+    // hairline putih 7%, ink #EDEDEF, aksen indigo #5E6AD2.
+    private fun linearPill(primary: Boolean = false): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(999).toFloat()
+            setColor(Color.parseColor(if (primary) "#5E6AD2" else "#1D1D20"))
+            if (!primary) setStroke(dp(1), Color.argb(18, 255, 255, 255))
+        }
+    }
+    private fun styleLinearButton(btn: Button, primary: Boolean = false) {
+        btn.background = linearPill(primary)
+        btn.setTextColor(Color.parseColor("#EDEDEF"))
+        btn.textSize = 13f
+        btn.isAllCaps = false
+        btn.minHeight = dp(48)
+        btn.minimumHeight = dp(48)
+        btn.minWidth = 0
+        btn.minimumWidth = 0
+        btn.setPadding(dp(16), dp(10), dp(16), dp(10))
+        btn.stateListAnimator = null
+        btn.elevation = 0f
+        val lp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(48),
+        ).apply { setMargins(dp(4), 0, dp(4), 0) }
+        btn.layoutParams = lp
+    }
+
     private fun buildNativeHierarchy() {
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#F7F7F7"))
+            setBackgroundColor(Color.parseColor("#0E0E10"))
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1198,7 +1227,7 @@ class AccountWebActivity : AppCompatActivity() {
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.parseColor("#EDEDED"))
+            setBackgroundColor(Color.parseColor("#0E0E10"))
             setPadding(dp(10), dp(6), dp(12), dp(6))
             minimumHeight = dp(52)
             layoutParams = LinearLayout.LayoutParams(
@@ -1220,7 +1249,7 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         headerTitleView = TextView(this).apply {
-            setTextColor(Color.parseColor("#191919"))
+            setTextColor(Color.parseColor("#EDEDEF"))
             textSize = 15f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -1254,6 +1283,10 @@ class AccountWebActivity : AppCompatActivity() {
             setOnClickListener { showAccountSwitcher() }
         }
 
+        styleLinearButton(backBtn)
+        styleLinearButton(switchBtn, primary = true)
+        styleLinearButton(refreshBtn)
+        headerTitleView.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         topBar.addView(backBtn)
         topBar.addView(headerTitleView)
         topBar.addView(switchBtn)
@@ -1290,7 +1323,7 @@ class AccountWebActivity : AppCompatActivity() {
         popupOverlayRoot = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#0E0E10"))
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1300,7 +1333,7 @@ class AccountWebActivity : AppCompatActivity() {
         val popupHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.parseColor("#F2F5FA"))
+            setBackgroundColor(Color.parseColor("#0E0E10"))
             setPadding(dp(12), dp(6), dp(10), dp(6))
             minimumHeight = dp(48)
             layoutParams = LinearLayout.LayoutParams(
@@ -1311,7 +1344,7 @@ class AccountWebActivity : AppCompatActivity() {
 
         popupDomainLabel = TextView(this).apply {
             text = ""
-            setTextColor(Color.parseColor("#111827"))
+            setTextColor(Color.parseColor("#EDEDEF"))
             textSize = 13f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -1366,7 +1399,7 @@ class AccountWebActivity : AppCompatActivity() {
 
         downloadBannerText = TextView(this).apply {
             text = ""
-            setTextColor(Color.parseColor("#111827"))
+            setTextColor(Color.parseColor("#EDEDEF"))
             textSize = 12.5f
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
@@ -1486,8 +1519,8 @@ class AccountWebActivity : AppCompatActivity() {
         currentSpec = spec
         activeSessionGeneration.incrementAndGet()
         mainInputEnabled = false
-        backBtn.text = AccountSessionLanguage.text("← 账号", "← Akun")
-        refreshBtn.text = AccountSessionLanguage.text("刷新", "Muat ulang")
+        backBtn.text = AccountSessionLanguage.text("‹ 账号", "‹ Akun")
+        refreshBtn.text = AccountSessionLanguage.text("↻", "↻")
         closePopupBtn.text = AccountSessionLanguage.text("关闭认证", "Tutup")
         downloadOpenBtn.text = AccountSessionLanguage.text("打开", "Buka")
         downloadDirBtn.text = AccountSessionLanguage.text("下载目录", "Unduhan")
