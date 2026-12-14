@@ -1141,12 +1141,14 @@ class AccountWebActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        AccountSessionCoordinator.emitAppVisibility(true, currentSpec?.uuid)
         mainWebView?.onResume()
         popupWebView?.onResume()
         if (mainInputEnabled) currentSpec?.let(::startIdentityProbeLoop)
     }
 
     override fun onPause() {
+        AccountSessionCoordinator.emitAppVisibility(false, currentSpec?.uuid)
         stopIdentityProbeLoop()
         mainWebView?.onPause()
         popupWebView?.onPause()

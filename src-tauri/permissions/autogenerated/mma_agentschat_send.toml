@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mma-agentschat-send"
+description = "Enables the mma_agentschat_send command without any pre-configured scope."
+commands.allow = ["mma_agentschat_send"]
+
+[[permission]]
+identifier = "deny-mma-agentschat-send"
+description = "Denies the mma_agentschat_send command without any pre-configured scope."
+commands.deny = ["mma_agentschat_send"]

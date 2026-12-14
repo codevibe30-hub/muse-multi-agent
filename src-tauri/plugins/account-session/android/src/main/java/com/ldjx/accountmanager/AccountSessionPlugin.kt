@@ -81,6 +81,11 @@ class UiLanguageArgs {
 }
 
 @InvokeArg
+class WatchServiceArgs {
+    var enabled: Boolean = true
+}
+
+@InvokeArg
 class SubscribeEventsArgs {
     lateinit var channel: Channel
 }
@@ -199,6 +204,9 @@ class DownloadApkArgs {
 class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
     init {
         AccountSessionLanguage.init(activity)
+        if (ReplyWatchService.isEnabled(activity)) {
+            ReplyWatchService.setEnabled(activity, true)
+        }
     }
 
     @Volatile
@@ -244,6 +252,15 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                 }
             )
         }
+    }
+
+    @Command
+    fun setWatchService(invoke: Invoke) {
+        val enabled = invoke.parseArgs(WatchServiceArgs::class.java).enabled
+        activity.runOnUiThread {
+            ReplyWatchService.setEnabled(activity, enabled)
+        }
+        invoke.resolve(JSObject())
     }
 
     @Command

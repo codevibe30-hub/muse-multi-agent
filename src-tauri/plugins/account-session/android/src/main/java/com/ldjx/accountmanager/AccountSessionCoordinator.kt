@@ -237,6 +237,16 @@ object AccountSessionCoordinator {
         ch.send(obj)
     }
 
+    fun emitAppVisibility(foreground: Boolean, uuid: String?) {
+        val ch = synchronized(lock) { eventChannel } ?: return
+        val obj = JSObject().apply {
+            put("kind", "appVisibility")
+            put("foreground", foreground)
+            if (!uuid.isNullOrEmpty()) put("uuid", uuid)
+        }
+        ch.send(obj)
+    }
+
     fun emitActivityClosed(switchSeq: Long, viewInstanceId: Long) {
         val ch = synchronized(lock) {
             if (activeSpec?.switchSeq == switchSeq && activeSpec?.viewInstanceId == viewInstanceId) {

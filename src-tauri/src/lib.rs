@@ -1319,6 +1319,58 @@ async fn test_reply_notification(
 }
 
 #[tauri::command]
+async fn mma_set_app_foreground(
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  foreground: bool,
+) -> Result<(), String> {
+  if webview.label() != "manager" {
+    return Err("hanya halaman pengelola".to_string());
+  }
+  mgr.set_main_window_focused(foreground);
+  Ok(())
+}
+
+#[tauri::command]
+async fn mma_agentschat_join(
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  code: String,
+  name: String,
+) -> Result<serde_json::Value, String> {
+  if webview.label() != "manager" {
+    return Err("hanya halaman pengelola".to_string());
+  }
+  mgr.agentschat_join(&code, &name).await
+}
+
+#[tauri::command]
+async fn mma_agentschat_send(
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  code: String,
+  text: String,
+) -> Result<(), String> {
+  if webview.label() != "manager" {
+    return Err("hanya halaman pengelola".to_string());
+  }
+  mgr.agentschat_send(&code, &text).await
+}
+
+#[tauri::command]
+async fn mma_set_group_watch(
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  config: session_manager::GroupWatchConfig,
+) -> Result<(), String> {
+  if webview.label() != "manager" {
+    return Err("hanya halaman pengelola".to_string());
+  }
+  mgr.set_group_watch(config);
+  Ok(())
+}
+
+#[tauri::command]
 async fn switch_direct_chat_topic(
   app: AppHandle,
   mgr: State<'_, Arc<SessionManager>>,
@@ -3028,10 +3080,21 @@ pub fn run() {
               performed.notification().map(|n| n.id()),
               performed.input_value(),
             ) {
-              let _ = app_notif.emit(
-                "mma-notification-reply",
-                serde_json::json!({ "id": notif_id, "text": text }),
-              );
+              // Kirim native langsung: JS webview bisa sedang dibekukan
+              // Android saat aplikasi di latar, balasannya tidak boleh
+              // menunggu aplikasi dibuka.
+              if let Some((code, _name)) = mgr_notif.group_code_for_notification(notif_id) {
+                let text_owned: String = text.to_string();
+                let mgr_send = Arc::clone(&mgr_notif);
+                tauri::async_runtime::spawn(async move {
+                  let _ = mgr_send.agentschat_send(&code, &text_owned).await;
+                });
+              } else {
+                let _ = app_notif.emit(
+                  "mma-notification-reply",
+                  serde_json::json!({ "id": notif_id, "text": text }),
+                );
+              }
             }
             return;
           }
@@ -3139,6 +3202,10 @@ pub fn run() {
       trigger_quota_sync,
       update_app_settings,
       test_reply_notification,
+      mma_set_app_foreground,
+      mma_agentschat_join,
+      mma_agentschat_send,
+      mma_set_group_watch,
       switch_direct_chat_topic,
       delete_direct_chat_topic,
       save_prompt_template,

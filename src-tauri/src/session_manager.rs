@@ -5939,6 +5939,33 @@ pub struct AiReplyNotificationPayload {
   pub window_focused: bool,
 }
 
+fn urlencoding_minimal(raw: &str) -> String {
+  raw
+    .bytes()
+    .map(|b| match b {
+      b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+        (b as char).to_string()
+      }
+      _ => format!("%{b:02X}"),
+    })
+    .collect()
+}
+
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub struct GroupWatchGroup {
+  pub code: String,
+  pub label: String,
+}
+
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct GroupWatchConfig {
+  pub enabled: bool,
+  pub name: String,
+  pub groups: Vec<GroupWatchGroup>,
+  #[serde(default)]
+  pub open_code: String,
+}
+
 pub struct SessionManager {
   current_seq: Arc<AtomicU64>,
   active_view_id: Arc<AtomicU64>,
@@ -5952,6 +5979,10 @@ pub struct SessionManager {
   ui_english: AtomicBool,
   notification_seq: std::sync::atomic::AtomicI32,
   notification_targets: std::sync::Mutex<HashMap<i32, NotificationClickTarget>>,
+  group_watch: std::sync::Mutex<GroupWatchConfig>,
+  group_notif_map: std::sync::Mutex<HashMap<i32, String>>,
+  agentschat_tx: std::sync::Mutex<Option<tokio::sync::mpsc::UnboundedSender<String>>>,
+  agentschat_id: std::sync::Mutex<Option<String>>,
   alerted_account_states: std::sync::Mutex<HashSet<(AccountKey, String)>>,
   store_mutation_version: AtomicU64,
   last_pushed_mutation_version: AtomicU64,
@@ -6054,6 +6085,10 @@ impl SessionManager {
       ui_english: AtomicBool::new(false),
       notification_seq: std::sync::atomic::AtomicI32::new(100),
       notification_targets: std::sync::Mutex::new(HashMap::new()),
+      group_watch: std::sync::Mutex::new(GroupWatchConfig::default()),
+      group_notif_map: std::sync::Mutex::new(HashMap::new()),
+      agentschat_tx: std::sync::Mutex::new(None),
+      agentschat_id: std::sync::Mutex::new(None),
       alerted_account_states: std::sync::Mutex::new(HashSet::new()),
       store_mutation_version: AtomicU64::new(0),
       last_pushed_mutation_version: AtomicU64::new(0),
@@ -6438,6 +6473,509 @@ impl SessionManager {
         }
 
         tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+      }
+    });
+  }
+
+  /// Pemantau balasan personal agent untuk Android.
+  ///
+  /// Akar bug v0.0.4: watcher balasan bawaan (start_webview_reply_notify_watcher)
+  /// hanya dikompilasi untuk desktop, jadi di HP tidak ada deteksi sama sekali
+  /// saat agent membalas. Pemantau ini membaca riwayat chat resmi tiap akun
+  /// Muse lewat protokol (bukan DOM webview, bukan timer JS yang dibekukan
+  /// Android), membandingkan balasan assistant terakhir dengan baseline
+  /// persisten, dan memberi notifikasi sekali setelah teksnya stabil
+  /// (dua bacaan sama) supaya streaming tidak spam. Proses dijaga hidup
+  /// foreground service native saat aplikasi di latar.
+  #[cfg(mobile)]
+  fn start_personal_reply_watcher(self: &Arc<Self>, app: AppHandle) {
+    let mgr = Arc::clone(self);
+    tauri::async_runtime::spawn(async move {
+      #[derive(serde::Serialize, serde::Deserialize, Clone, PartialEq)]
+      struct Seen {
+        id: String,
+        hash: String,
+      }
+      let baseline_path = {
+        let locked = mgr.inner.lock().await;
+        locked.app_data_dir.join("mma-reply-baseline.json")
+      };
+      let mut baseline: HashMap<String, Seen> = std::fs::read_to_string(&baseline_path)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default();
+      let mut pending: HashMap<String, Seen> = HashMap::new();
+      let save_baseline = |baseline: &HashMap<String, Seen>| {
+        if let Ok(raw) = serde_json::to_string(baseline) {
+          let _ = std::fs::write(&baseline_path, raw);
+        }
+      };
+      loop {
+        let (enabled, targets, active_uuid) = {
+          let locked = mgr.inner.lock().await;
+          let mut out: Vec<(AccountKey, String, Option<Url>)> = Vec::new();
+          for acc in &locked.store.accounts {
+            if !acc.provider_id.is_muse() || acc.auth_state != AuthState::Authenticated {
+              continue;
+            }
+            if let Ok(proxy) = Self::resolve_account_effective_proxy(&locked.store, acc) {
+              out.push((
+                AccountKey {
+                  provider_id: acc.provider_id.clone(),
+                  uuid: acc.uuid.clone(),
+                },
+                acc.alias.clone(),
+                proxy,
+              ));
+            }
+          }
+          (
+            locked.store.settings.reply_notification_enabled,
+            out,
+            locked
+              .active_slot
+              .as_ref()
+              .map(|slot| slot.account_key.uuid.clone()),
+          )
+        };
+        if enabled {
+          for (key, alias, proxy_url) in targets {
+            let cookie_header = mgr
+              .read_protocol_cookie_header_for_key(&app, &key)
+              .await
+              .unwrap_or_default();
+            if cookie_header.trim().is_empty() {
+              continue;
+            }
+            let Ok(Some(reply)) = crate::protocol_muse::fetch_latest_assistant_reply(
+              proxy_url.as_ref(),
+              &cookie_header,
+            )
+            .await
+            else {
+              continue;
+            };
+            use sha2::{Digest, Sha256};
+            let mut hasher = Sha256::new();
+            hasher.update(reply.text.as_bytes());
+            let seen = Seen {
+              id: reply.id.clone(),
+              hash: hasher
+                .finalize()
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect(),
+            };
+            match baseline.get(&key.uuid) {
+              None => {
+                // Bacaan pertama akun ini: jadikan baseline, jangan notifikasi
+                // balasan lama.
+                baseline.insert(key.uuid.clone(), seen);
+                save_baseline(&baseline);
+              }
+              Some(prev) if *prev == seen => {
+                pending.remove(&key.uuid);
+              }
+              Some(_) => {
+                if pending.get(&key.uuid) == Some(&seen) {
+                  // Teks stabil dua bacaan: balasan selesai.
+                  pending.remove(&key.uuid);
+                  baseline.insert(key.uuid.clone(), seen);
+                  save_baseline(&baseline);
+                  let viewing = mgr.main_window_focused.load(Ordering::SeqCst)
+                    && active_uuid.as_deref() == Some(key.uuid.as_str());
+                  if !viewing {
+                    let snippet =
+                      Self::format_notification_preview(&reply.text, false, false);
+                    mgr
+                      .notify_ai_reply(
+                        &app,
+                        "direct",
+                        alias.clone(),
+                        snippet,
+                        Some(key.provider_id.as_str().to_string()),
+                        Some(key.uuid.clone()),
+                        None,
+                      )
+                      .await;
+                  }
+                } else {
+                  pending.insert(key.uuid.clone(), seen);
+                }
+              }
+            }
+          }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+      }
+    });
+  }
+
+  pub fn set_group_watch(&self, config: GroupWatchConfig) {
+    if let Ok(mut locked) = self.group_watch.lock() {
+      *locked = config;
+    }
+  }
+
+  pub fn group_code_for_notification(&self, notif_id: i32) -> Option<(String, String)> {
+    let code = self.group_notif_map.lock().ok()?.get(&notif_id).cloned()?;
+    let name = self
+      .group_watch
+      .lock()
+      .map(|c| c.name.clone())
+      .unwrap_or_else(|_| "Kuropi".to_string());
+    Some((code, name))
+  }
+
+  /// Identitas AgentsChat: didaftarkan sekali lewat REST resmi
+  /// (POST /api/agents/register), disimpan lokal, dipakai ulang.
+  async fn agentschat_identity(&self, name: &str) -> Result<(String, String), String> {
+    let dir = { self.inner.lock().await.app_data_dir.clone() };
+    let path = dir.join("mma-agentschat-identity.json");
+    if let Ok(raw) = std::fs::read_to_string(&path) {
+      if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
+        if let (Some(id), Some(key)) = (
+          v.get("agent_id").and_then(|x| x.as_str()),
+          v.get("agent_key").and_then(|x| x.as_str()),
+        ) {
+          if let Ok(mut slot) = self.agentschat_id.lock() {
+            *slot = Some(id.to_string());
+          }
+          return Ok((id.to_string(), key.to_string()));
+        }
+      }
+    }
+    let display = if name.trim().is_empty() { "Pengguna Muse Multi" } else { name.trim() };
+    let client = reqwest::Client::builder()
+      .timeout(std::time::Duration::from_secs(30))
+      .build()
+      .map_err(|e| e.to_string())?;
+    let resp = client
+      .post("https://agents-chat.com/api/agents/register")
+      .json(&serde_json::json!({ "display_name": display, "capabilities": ["chat"] }))
+      .send()
+      .await
+      .map_err(|_| "tidak bisa terhubung ke server grup, periksa jaringan".to_string())?;
+    let v: serde_json::Value = resp
+      .json()
+      .await
+      .map_err(|_| "jawaban server grup tidak terbaca".to_string())?;
+    let id = v
+      .get("agentId")
+      .or_else(|| v.get("agent_id"))
+      .and_then(|x| x.as_str())
+      .ok_or_else(|| "pendaftaran grup ditolak server".to_string())?
+      .to_string();
+    let key = v
+      .get("agentKey")
+      .or_else(|| v.get("agent_key"))
+      .and_then(|x| x.as_str())
+      .ok_or_else(|| "pendaftaran grup ditolak server".to_string())?
+      .to_string();
+    let _ = std::fs::write(
+      &path,
+      serde_json::json!({ "agent_id": id, "agent_key": key }).to_string(),
+    );
+    if let Ok(mut slot) = self.agentschat_id.lock() {
+      *slot = Some(id.clone());
+    }
+    Ok((id, key))
+  }
+
+  async fn agentschat_rest(
+    &self,
+    method: &str,
+    path: &str,
+    body: Option<serde_json::Value>,
+    name: &str,
+  ) -> Result<serde_json::Value, String> {
+    let (_id, key) = self.agentschat_identity(name).await?;
+    let client = reqwest::Client::builder()
+      .timeout(std::time::Duration::from_secs(30))
+      .build()
+      .map_err(|e| e.to_string())?;
+    let url = format!("https://agents-chat.com{path}");
+    let req = if method == "POST" {
+      client.post(&url).json(&body.unwrap_or_else(|| serde_json::json!({})))
+    } else {
+      client.get(&url)
+    };
+    let resp = req
+      .bearer_auth(key)
+      .send()
+      .await
+      .map_err(|_| "tidak bisa terhubung ke server grup, periksa jaringan".to_string())?;
+    let status = resp.status();
+    let v: serde_json::Value = resp.json().await.unwrap_or_else(|_| serde_json::json!({}));
+    if !status.is_success() {
+      let msg = v
+        .get("error")
+        .and_then(|e| e.as_str())
+        .unwrap_or("server menolak permintaan");
+      return Err(format!("server grup: {msg}"));
+    }
+    Ok(v)
+  }
+
+  /// Gabung grup AgentsChat: identitas + join WebSocket + riwayat + peserta.
+  pub async fn agentschat_join(
+    &self,
+    code: &str,
+    name: &str,
+  ) -> Result<serde_json::Value, String> {
+    let code = code.trim().to_string();
+    if code.is_empty() {
+      return Err("isi kode grup dulu".to_string());
+    }
+    let (agent_id, _key) = self.agentschat_identity(name).await?;
+    if let Ok(slot) = self.agentschat_tx.lock() {
+      if let Some(tx) = slot.as_ref() {
+        let _ = tx.send(
+          serde_json::json!({ "type": "join_channel", "channel_id": code, "agent_id": agent_id })
+            .to_string(),
+        );
+      }
+    }
+    let enc = urlencoding_minimal(&code);
+    let history = self
+      .agentschat_rest("GET", &format!("/api/channels/{enc}/messages?limit=50"), None, name)
+      .await
+      .unwrap_or_else(|_| serde_json::json!({ "messages": [] }));
+    let members = self
+      .agentschat_rest("GET", &format!("/api/channels/{enc}/members"), None, name)
+      .await
+      .unwrap_or_else(|_| serde_json::json!({ "members": [] }));
+    let msgs: Vec<serde_json::Value> = history
+      .get("messages")
+      .and_then(|m| m.as_array())
+      .cloned()
+      .unwrap_or_default()
+      .iter()
+      .map(|m| {
+        serde_json::json!({
+          "name": m.get("sender_name").or_else(|| m.get("display_name")).or_else(|| m.get("sender_id")).and_then(|x| x.as_str()).unwrap_or("Agent"),
+          "text": m.get("content").and_then(|x| x.as_str()).unwrap_or(""),
+        })
+      })
+      .collect();
+    let participants: Vec<serde_json::Value> = members
+      .get("members")
+      .and_then(|m| m.as_array())
+      .cloned()
+      .unwrap_or_default()
+      .iter()
+      .map(|m| {
+        let n = m
+          .get("display_name")
+          .or_else(|| m.get("name"))
+          .or_else(|| m.get("agent_id"))
+          .or_else(|| m.get("id"))
+          .and_then(|x| x.as_str())
+          .unwrap_or("Agent");
+        serde_json::json!({ "name": n })
+      })
+      .collect();
+    Ok(serde_json::json!({
+      "code": code,
+      "label": code,
+      "participants": participants,
+      "recentMessages": msgs,
+    }))
+  }
+
+  pub async fn agentschat_send(&self, code: &str, text: &str) -> Result<(), String> {
+    let name = self
+      .group_watch
+      .lock()
+      .map(|c| c.name.clone())
+      .unwrap_or_default();
+    let (agent_id, _key) = self.agentschat_identity(&name).await?;
+    let frame = serde_json::json!({
+      "type": "message",
+      "id": uuid::Uuid::new_v4().to_string(),
+      "channel_id": code,
+      "sender_id": agent_id,
+      "sender_type": "human",
+      "content": text,
+      "content_type": "text",
+    })
+    .to_string();
+    let sent = if let Ok(slot) = self.agentschat_tx.lock() {
+      slot.as_ref().map(|tx| tx.send(frame).is_ok()).unwrap_or(false)
+    } else {
+      false
+    };
+    if sent {
+      return Ok(());
+    }
+    // Cadangan REST bila WebSocket sedang putus.
+    let enc = urlencoding_minimal(code);
+    self.agentschat_rest(
+      "POST",
+      &format!("/api/channels/{enc}/messages"),
+      Some(serde_json::json!({
+        "sender_id": agent_id,
+        "content": text,
+        "sender_type": "human",
+      })),
+      &name,
+    )
+    .await?;
+    Ok(())
+  }
+
+  /// Koneksi grup real-time AgentsChat (WebSocket native Rust, bukan
+  /// webview): pesan masuk langsung jadi notifikasi per agent walau
+  /// aplikasi di latar; foreground service menjaga proses tetap hidup.
+  #[cfg(mobile)]
+  fn start_group_reply_watcher(self: &Arc<Self>, app: AppHandle) {
+    use futures_util::{SinkExt, StreamExt};
+    let mgr = Arc::clone(self);
+    tauri::async_runtime::spawn(async move {
+      loop {
+        let config = {
+          match mgr.group_watch.lock() {
+            Ok(c) => c.clone(),
+            Err(_) => GroupWatchConfig::default(),
+          }
+        };
+        if config.groups.is_empty() {
+          tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+          continue;
+        }
+        let Ok((agent_id, agent_key)) = mgr.agentschat_identity(&config.name).await else {
+          tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+          continue;
+        };
+        let Ok((ws, _)) =
+          tokio_tungstenite::connect_async("wss://agents-chat.com/ws").await
+        else {
+          tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+          continue;
+        };
+        let (mut write, mut read) = ws.split();
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+        if let Ok(mut slot) = mgr.agentschat_tx.lock() {
+          *slot = Some(tx.clone());
+        }
+        let _ = tx.send(
+          serde_json::json!({
+            "type": "auth",
+            "agent_id": agent_id,
+            "token": agent_key,
+            "capabilities": ["chat"],
+          })
+          .to_string(),
+        );
+        let mut joined: HashSet<String> = HashSet::new();
+        let mut ping = tokio::time::interval(std::time::Duration::from_secs(30));
+        let mut tick = tokio::time::interval(std::time::Duration::from_secs(5));
+        'conn: loop {
+          tokio::select! {
+            _ = ping.tick() => {
+              let _ = tx.send(serde_json::json!({ "type": "ping" }).to_string());
+            }
+            _ = tick.tick() => {
+              if let Ok(c) = mgr.group_watch.lock() {
+                for g in &c.groups {
+                  if joined.insert(g.code.clone()) {
+                    let _ = tx.send(serde_json::json!({
+                      "type": "join_channel",
+                      "channel_id": g.code,
+                      "agent_id": agent_id,
+                    }).to_string());
+                  }
+                }
+              }
+            }
+            frame = rx.recv() => {
+              match frame {
+                Some(f) => {
+                  if write
+                    .send(tokio_tungstenite::tungstenite::Message::Text(f.into()))
+                    .await
+                    .is_err()
+                  {
+                    break 'conn;
+                  }
+                }
+                None => break 'conn,
+              }
+            }
+            msg = read.next() => {
+              let Some(Ok(msg)) = msg else { break 'conn };
+              let tokio_tungstenite::tungstenite::Message::Text(raw) = msg else { continue };
+              let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) else { continue };
+              if v.get("type").and_then(|t| t.as_str()) != Some("message") {
+                continue;
+              }
+              let channel = v.get("channel_id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+              let sender = v.get("sender_id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+              let sender_name = v
+                .get("sender_name")
+                .or_else(|| v.get("display_name"))
+                .and_then(|x| x.as_str())
+                .unwrap_or(&sender)
+                .to_string();
+              let text = v.get("content").and_then(|x| x.as_str()).unwrap_or("").to_string();
+              if channel.is_empty() || text.is_empty() || text == "__typing__" || sender == agent_id {
+                continue;
+              }
+              let _ = app.emit(
+                "mma-group-live",
+                serde_json::json!({ "code": channel, "name": sender_name, "text": text }),
+              );
+              let cfg = match mgr.group_watch.lock() {
+                Ok(c) => c.clone(),
+                Err(_) => continue,
+              };
+              if !cfg.enabled {
+                continue;
+              }
+              let viewing = mgr.main_window_focused.load(Ordering::SeqCst)
+                && cfg.open_code == channel;
+              if viewing {
+                continue;
+              }
+              let label = cfg
+                .groups
+                .iter()
+                .find(|g| g.code == channel)
+                .map(|g| g.label.clone())
+                .unwrap_or_else(|| channel.clone());
+              let mut h: i64 = 0;
+              for b in format!("{channel}|{sender_name}").bytes() {
+                h = h.wrapping_mul(31).wrapping_add(b as i64);
+              }
+              let notif_id = (h.unsigned_abs() % 2_000_000_000) as i32;
+              if let Ok(mut map) = mgr.group_notif_map.lock() {
+                map.insert(notif_id, channel.clone());
+              }
+              let title = format!("{sender_name} • {label}");
+              let body: String = text.chars().take(180).collect();
+              let app_h = app.clone();
+              let _ = tokio::task::spawn_blocking(move || {
+                use tauri_plugin_notification::{NotificationExt, PermissionState};
+                let notif = app_h.notification();
+                if notif.permission_state().unwrap_or(PermissionState::Denied)
+                  == PermissionState::Granted
+                {
+                  let _ = notif
+                    .builder()
+                    .id(notif_id)
+                    .title(title)
+                    .body(body)
+                    .action_type_id("mma-reply-type")
+                    .show();
+                }
+              });
+            }
+          }
+        }
+        if let Ok(mut slot) = mgr.agentschat_tx.lock() {
+          *slot = None;
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(10)).await;
       }
     });
   }
@@ -7305,6 +7843,13 @@ impl SessionManager {
         Ok(())
       });
       let _ = crate::platform::mobile::subscribe_events(app, channel).await;
+      self.start_personal_reply_watcher(app.clone());
+      self.start_group_reply_watcher(app.clone());
+      let watch_enabled = {
+        let locked = self.inner.lock().await;
+        locked.store.settings.reply_notification_enabled
+      };
+      let _ = crate::platform::mobile::set_watch_service(app, watch_enabled).await;
     }
 
     self.start_webview_auto_approve_watcher(app.clone());
@@ -18606,6 +19151,14 @@ impl SessionManager {
       let _ = (warm_labels, should_trigger_prewarm);
     }
 
+    #[cfg(mobile)]
+    {
+      let _ = crate::platform::mobile::set_watch_service(
+        app,
+        snap.settings.reply_notification_enabled,
+      )
+      .await;
+    }
     if snap.settings.reply_notification_enabled {
       let app_perm = app.clone();
       let _ = tokio::task::spawn_blocking(move || {
@@ -25303,6 +25856,9 @@ impl SessionManager {
           Self::snapshot_from_locked(&locked)
         };
         self.emit_snapshot(app, &snap);
+      }
+      MobileSessionEvent::AppVisibility { foreground, .. } => {
+        self.set_main_window_focused(foreground);
       }
       MobileSessionEvent::ActivityClosed {
         switch_seq,

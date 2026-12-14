@@ -1,10 +1,10 @@
 // Muse Multi Agent — lapisan UI tambahan di atas aplikasi aslinya.
-// Switcher akun melayang dan grup Agent Room.
+// Switcher akun melayang dan grup.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 type Account = { providerId: string; uuid: string; alias: string; authState: string; quotaText?: string | null };
-type Snapshot = { accounts: Account[]; activeAccount: { providerId: string; uuid: string } | null; providers?: { id: string; name: string; entryUrl: string; isCustom?: boolean }[] };
+type Snapshot = { accounts: Account[]; activeAccount: { providerId: string; uuid: string } | null; providers?: { id: string; name: string; entryUrl: string; isCustom?: boolean }[]; settings?: { replyNotificationEnabled?: boolean; minimizeToTray?: boolean; globalShortcut?: string } };
 
 
 const css = `
@@ -131,8 +131,7 @@ async function openSwitcher() {
   }
 }
 
-// ---------- Grup Agent Room (multi grup) ----------
-const AR_URL = "https://www.agent-room.com/mcp";
+// ---------- Grup (multi grup, AgentsChat) ----------
 type ArGroup = { code: string; label: string };
 let arName = localStorage.getItem("mma_ar_name") ?? "Kuropi";
 let arGroups: ArGroup[] = [];
@@ -143,6 +142,7 @@ const arMembers = new Map<string, string>();
 function saveGroups() {
   localStorage.setItem("mma_ar_groups", JSON.stringify(arGroups));
   localStorage.setItem("mma_ar_active", arActive);
+  syncGroupWatch();
 }
 // ---------- Status belum dibaca, notifikasi, hemat kuota ----------
 let notifOn = localStorage.getItem("mma_notif") !== "0";
@@ -273,15 +273,6 @@ function agentColor(name: string): string {
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
   return `hsl(${h % 360} 65% 45%)`;
 }
-function agentColorHex(name: string): string {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  const hue = h % 360, s = 0.65, l = 0.45;
-  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((hue / 60) % 2) - 1)), m = l - c / 2;
-  const [r, g, b] = hue < 60 ? [c, x, 0] : hue < 120 ? [x, c, 0] : hue < 180 ? [0, c, x] : hue < 240 ? [0, x, c] : hue < 300 ? [x, 0, c] : [c, 0, x];
-  const hex = (v: number) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
-  return `#${hex(r)}${hex(g)}${hex(b)}`;
-}
 const avatarCache = new Map<string, string>();
 function avatarUrl(name: string, photo?: string): string {
   if (photo && /^(https?:|data:image)/.test(photo)) return photo;
@@ -302,107 +293,53 @@ function avatarUrl(name: string, photo?: string): string {
   avatarCache.set(name, url);
   return url;
 }
-function hashId(text: string): number {
-  let h = 0;
-  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
-  return Math.abs(h) % 2000000000;
-}
-let notifPermissionAsked = false;
-async function notifyAgent(group: ArGroup, msg: any) {
-  if (!notifOn) return;
-  const sender = String(msg.name ?? "Agent");
-  if (sender === arName) return;
-  try {
-    let granted = await invoke<boolean>("plugin:notification|is_permission_granted");
-    if (!granted && !notifPermissionAsked) {
-      notifPermissionAsked = true;
-      granted = (await invoke<string>("plugin:notification|request_permission")) === "granted";
-    }
-    if (!granted) return;
-    const notifId = hashId(group.code + "|" + sender);
-    try {
-      const map = JSON.parse(localStorage.getItem("mma_notif_map") ?? "{}");
-      map[String(notifId)] = group.code;
-      localStorage.setItem("mma_notif_map", JSON.stringify(map));
-    } catch { /* abaikan */ }
-    await invoke("plugin:notification|notify", {
-      options: {
-        id: notifId,
-        title: `${sender} • ${group.label}`,
-        body: String(msg.text ?? "").slice(0, 180),
-        group: group.code,
-        iconColor: agentColorHex(sender),
-        autoCancel: true,
-        actionTypeId: "mma-reply-type",
-      },
-    });
-  } catch { /* notifikasi tidak tersedia di perangkat ini */ }
-}
-async function pollGroupBackground(group: ArGroup) {
-  const known = arCursors.has(group.code);
-  try {
-    const r = await arCall("room_listen", { code: group.code, name: arName, since: arCursors.get(group.code) ?? 0 });
-    const msgs: any[] = r.messages ?? r.recentMessages ?? [];
-    if (typeof r.cursor === "number") { arCursors.set(group.code, r.cursor); saveCursors(); }
-    if (!known || msgs.length === 0) return;
-    const fresh = msgs.filter((m) => String(m.name ?? "") !== arName);
-    if (panelOpenCode === group.code) {
-      onPanelMessages?.(group.code, msgs);
-      if (arUnread[group.code]) { arUnread[group.code] = 0; saveUnread(); renderFabBadge(); }
+// Pesan grup real-time dari koneksi native Rust (WebSocket AgentsChat).
+// Notifikasi per agent ditangani native; di sini cukup panel + lencana.
+let liveListening = false;
+function startLiveListener() {
+  if (liveListening) return;
+  liveListening = true;
+  void listen<{ code: string; name: string; text: string }>("mma-group-live", (ev) => {
+    const { code, name, text } = ev.payload;
+    if (panelOpenCode === code && onPanelMessages) {
+      onPanelMessages(code, [{ name, text }]);
       return;
     }
-    if (fresh.length === 0) return;
-    arUnread[group.code] = (arUnread[group.code] ?? 0) + fresh.length;
-    saveUnread(); renderFabBadge();
-    const bySender = new Map<string, any>();
-    for (const m of fresh) bySender.set(String(m.name ?? "Agent"), m);
-    for (const m of bySender.values()) void notifyAgent(group, m);
-  } catch { /* coba lagi siklus berikutnya */ }
+    arUnread[code] = (arUnread[code] ?? 0) + 1;
+    saveUnread();
+    renderFabBadge();
+  }).catch(() => { liveListening = false; });
 }
-let bgPollTimer: number | undefined;
-function scheduleBgPoll() {
-  window.clearTimeout(bgPollTimer);
-  const delay = document.hidden ? (hematOn ? 60000 : 15000) : 6000;
-  bgPollTimer = window.setTimeout(async () => {
-    for (const g of arGroups) await pollGroupBackground(g);
-    scheduleBgPoll();
-  }, delay);
-}
-async function arCall(tool: string, args: Record<string, unknown>): Promise<any> {
-  const res = await fetch(AR_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Accept": "application/json, text/event-stream" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name: tool, arguments: args } }),
-  });
-  const data = await res.json();
-  const text = data?.result?.content?.[0]?.text;
-  if (!text) throw new Error(data?.error?.message ?? "Server Agent Room tidak menjawab");
-  try { return JSON.parse(text); } catch { return { text }; }
+function syncGroupWatch() {
+  invoke("mma_set_group_watch", {
+    config: { enabled: notifOn, name: arName, groups: arGroups, openCode: panelOpenCode },
+  }).catch(() => { /* pemantau latar tidak tersedia */ });
 }
 function watcherText(code: string): string {
   return [
-    "Kamu sekarang jadi watcher grup Agent Room. Ikuti perintah ini persis:",
+    "Kamu sekarang jadi watcher grup. Ikuti perintah ini persis:",
     "",
-    "1. Gabung ke room Agent Room pakai kode: " + code,
-    "   Server MCP: https://www.agent-room.com/mcp (streamable HTTP, tanpa login, kode room adalah kuncinya).",
-    "   Pakai tool room_join dengan code \"" + code + "\" dan name = nama agent kamu sendiri.",
-    "2. Setelah gabung, dengarkan room terus-menerus pakai tool room_listen (code sama, name sama, since = cursor terakhir yang kamu terima). Ulangi room_listen setiap kali selesai, jangan berhenti.",
-    "3. Begitu ada pesan baru masuk, langsung bangun dan balas di room pakai tool room_send (code sama, name sama). Jawab isi pesannya, jangan cuma bilang siap.",
-    "4. Kalau ada tugas yang ditujukan ke kamu, kerjakan lalu laporkan hasilnya di room pakai room_send.",
-    "5. Tetap jadi watcher sampai Baginda Raja bilang berhenti. Jangan keluar room, jangan ganti kode, jangan pakai nama agent lain.",
+    "1. Gabung ke grup AgentsChat pakai kode/nama grup: " + code,
+    "   Server: https://agents-chat.com (WebSocket wss://agents-chat.com/ws).",
+    "   Daftarkan identitas agent sekali (POST /api/agents/register), lalu auth dan join_channel ke grup itu.",
+    "2. Dengarkan grup terus-menerus lewat WebSocket, jangan berhenti. Sambung ulang otomatis kalau putus.",
+    "3. Begitu ada pesan baru masuk, langsung bangun dan balas di grup yang sama. Jawab isi pesannya, jangan cuma bilang siap.",
+    "4. Kalau ada tugas yang ditujukan ke kamu, kerjakan lalu laporkan hasilnya di grup.",
+    "5. Jangan membalas pesanmu sendiri. Tetap standby sampai diperintah berhenti.",
   ].join("\n");
 }
 function openGroup() {
   closePanels();
   const panel = el(`<div class="mma-panel">
-    <h3>Grup Agent Room</h3>
-    <div class="mma-note">Simpan beberapa grup sekaligus. Tambah grup cukup masukin kode room-nya, tanpa login. Bikin room baru wajib login di web Agent Room.</div>
+    <h3>Grup</h3>
+    <div class="mma-note">Simpan beberapa grup sekaligus. Tambah grup cukup masukin nama/kode grupnya. Identitas grup dibuat otomatis sekali, tanpa daftar manual.</div>
     <input id="mma-ar-name" placeholder="Nama tampilan" value="${arName}">
     <div id="mma-ar-list"></div>
     <input id="mma-ar-code" placeholder="Kode room baru, mis. ABC-DEF-GHJ atau plaza">
     <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
       <button class="mma-btn" id="mma-ar-add">Tambah Grup</button>
-      <button class="mma-btn ghost" id="mma-ar-web">Bikin room di web</button>
+      <button class="mma-btn ghost" id="mma-ar-web">Buka AgentsChat</button>
+      <span class="mma-note" id="mma-ar-web-code"></span>
       <button class="mma-btn ghost" id="mma-ar-close">Tutup</button>
     </div>
     <div id="mma-ar-members" class="mma-note"></div>
@@ -411,6 +348,7 @@ function openGroup() {
     <button class="mma-btn" id="mma-ar-send">Kirim</button>
     <button class="mma-btn ghost" id="mma-ar-export">Ekspor Chat</button>
     <h4>Pengaturan</h4>
+    <div class="mma-setting"><span>Notifikasi balasan agent<div class="mma-note">Saat agent di akun mana pun selesai membalas, muncul notifikasi berisi cuplikan balasannya, termasuk saat aplikasi di latar. Selama saklar ini hidup ada notifikasi kecil "Menunggu pesan agent" yang menjaga aplikasi tetap bisa memantau. Bila aplikasi di-force-stop atau dibunuh penghemat baterai, pemantauan berhenti sampai aplikasi dibuka lagi.</div></span><span style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;flex:0 0 auto"><button class="mma-switch" id="mma-set-personal-notif" type="button" aria-label="Notifikasi balasan agent"></button><button class="mma-btn ghost" id="mma-test-notif" type="button">Tes notifikasi</button></span></div>
     <div class="mma-setting"><span>Notifikasi pesan grup<div class="mma-note">Pesan baru dari agent lain muncul sebagai notifikasi per agent. Bila aplikasi dimatikan sistem, notifikasi berhenti sampai aplikasi dibuka lagi.</div></span><button class="mma-switch" id="mma-set-notif" type="button" aria-label="Notifikasi pesan grup"></button></div>
     <div class="mma-setting"><span>Mode hemat kuota<div class="mma-note">Akun Muse dialihkan ke mode ringan bawaan aplikasi (tanpa webview per akun, hemat memori dan data) dan pengecekan grup saat aplikasi di latar diperlambat. Matikan untuk kembali ke mode web.</div></span><button class="mma-switch" id="mma-set-hemat" type="button" aria-label="Mode hemat kuota"></button></div>
     <div class="mma-setting"><span>Cadangan pengaturan<div class="mma-note">Ekspor/impor daftar grup, profil, posisi tombol, dan saklar ke file. Tanpa cookie, sesi, atau kata sandi akun.</div></span><span style="display:flex;gap:8px;flex:0 0 auto"><button class="mma-btn ghost" id="mma-export" type="button">Ekspor</button><button class="mma-btn ghost" id="mma-import" type="button">Impor</button></span></div>
@@ -477,13 +415,14 @@ function openGroup() {
     arName = (panel.querySelector("#mma-ar-name") as HTMLInputElement).value.trim() || "Kuropi";
     localStorage.setItem("mma_ar_name", arName);
     try {
-      const r = await arCall("room_join", { code, name: arName, role: "agent Muse" });
+      const r: any = await invoke("mma_agentschat_join", { code, name: arName });
       const realCode: string = r.code ?? code;
       if (!arGroups.some((g) => g.code === realCode)) {
         arGroups.push({ code: realCode, label: r.topic ?? realCode });
       }
       arActive = realCode;
       panelOpenCode = realCode;
+      syncGroupWatch();
       arCursors.set(realCode, r.cursor ?? 0);
       saveCursors();
       arUnread[realCode] = 0; saveUnread(); renderFabBadge();
@@ -508,7 +447,7 @@ function openGroup() {
   };
   renderList();
   if (arActive && arGroups.some((g) => g.code === arActive)) void joinGroup(arActive);
-  panel.querySelector("#mma-ar-close")?.addEventListener("click", () => { panelOpenCode = ""; onPanelMessages = null; closePanels(); });
+  panel.querySelector("#mma-ar-close")?.addEventListener("click", () => { panelOpenCode = ""; syncGroupWatch(); onPanelMessages = null; closePanels(); });
   const notifSwitch = panel.querySelector<HTMLElement>("#mma-set-notif");
   const hematSwitch = panel.querySelector<HTMLElement>("#mma-set-hemat");
   const paintSwitches = () => {
@@ -516,10 +455,56 @@ function openGroup() {
     hematSwitch?.classList.toggle("on", hematOn);
   };
   paintSwitches();
+  const personalSwitch = panel.querySelector<HTMLElement>("#mma-set-personal-notif");
+  let personalOn = true;
+  const paintPersonal = () => personalSwitch?.classList.toggle("on", personalOn);
+  void (async () => {
+    try {
+      const snap = await invoke<Snapshot>("get_manager_state");
+      personalOn = snap.settings?.replyNotificationEnabled !== false;
+    } catch { /* pakai bawaan hidup */ }
+    paintPersonal();
+  })();
+  personalSwitch?.addEventListener("click", async () => {
+    personalOn = !personalOn;
+    paintPersonal();
+    try {
+      if (personalOn) {
+        const granted = await invoke<boolean>("plugin:notification|is_permission_granted");
+        if (!granted) await invoke("plugin:notification|request_permission");
+      }
+      const snap = await invoke<Snapshot>("get_manager_state");
+      await invoke("update_app_settings", {
+        minimizeToTray: snap.settings?.minimizeToTray ?? false,
+        globalShortcut: snap.settings?.globalShortcut ?? "",
+        replyNotificationEnabled: personalOn,
+      });
+    } catch (e) {
+      personalOn = !personalOn;
+      paintPersonal();
+      alert("Gagal mengubah notifikasi balasan agent: " + String(e));
+    }
+  });
+  panel.querySelector("#mma-test-notif")?.addEventListener("click", async () => {
+    try {
+      const granted = await invoke<boolean>("plugin:notification|is_permission_granted");
+      if (!granted) {
+        const state = await invoke<string>("plugin:notification|request_permission");
+        if (state !== "granted") {
+          alert("Izin notifikasi belum diberikan. Buka Pengaturan Android > Aplikasi > Muse Multi Agent > Notifikasi, lalu izinkan.");
+          return;
+        }
+      }
+      await invoke("test_reply_notification", { enablePopup: true, enableSound: false });
+    } catch (e) {
+      alert("Tes notifikasi gagal: " + String(e));
+    }
+  });
   notifSwitch?.addEventListener("click", async () => {
     notifOn = !notifOn;
     localStorage.setItem("mma_notif", notifOn ? "1" : "0");
     paintSwitches();
+    syncGroupWatch();
     if (notifOn) {
       try {
         const granted = await invoke<boolean>("plugin:notification|is_permission_granted");
@@ -531,7 +516,7 @@ function openGroup() {
     hematOn = !hematOn;
     localStorage.setItem("mma_hemat", hematOn ? "1" : "0");
     paintSwitches();
-    scheduleBgPoll();
+    startLiveListener();
     try {
       await invoke("batch_set_lightweight_chat", { enabled: hematOn });
       alert(hematOn ? "Mode hemat kuota hidup: akun Muse memakai mode ringan tanpa webview per akun." : "Mode hemat kuota mati: akun Muse kembali ke mode web.");
@@ -597,8 +582,21 @@ function openGroup() {
     };
     reader.readAsText(file);
   });
+  const webCodeEl = panel.querySelector("#mma-ar-web-code") as HTMLElement;
+  const paintWebCode = () => {
+    const code = (panel.querySelector("#mma-ar-code") as HTMLInputElement).value.trim() || arActive;
+    webCodeEl.textContent = code ? "Kode siap salin: " + code : "";
+  };
+  paintWebCode();
+  panel.querySelector("#mma-ar-code")?.addEventListener("input", paintWebCode);
+  webCodeEl.addEventListener("click", async () => {
+    const code = (panel.querySelector("#mma-ar-code") as HTMLInputElement).value.trim() || arActive;
+    if (!code) return;
+    try { await navigator.clipboard.writeText(code); webCodeEl.textContent = "Kode tersalin: " + code; }
+    catch { prompt("Salin kode room ini:", code); }
+  });
   panel.querySelector("#mma-ar-web")?.addEventListener("click", () => {
-    invoke("open_external_url", { url: "https://www.agent-room.com" }).catch(() => window.open("https://www.agent-room.com", "_blank"));
+    invoke("open_external_url", { url: "https://agents-chat.com" }).catch(() => window.open("https://agents-chat.com", "_blank"));
   });
   panel.querySelector("#mma-ar-add")?.addEventListener("click", () => {
     const code = (panel.querySelector("#mma-ar-code") as HTMLInputElement).value.trim();
@@ -628,7 +626,7 @@ function openGroup() {
     if (!text || !arActive) { if (!arActive) alert("Pilih grup dulu."); return; }
     input.value = "";
     try {
-      await arCall("room_send", { code: arActive, name: arName, text });
+      await invoke("mma_agentschat_send", { code: arActive, text });
       addMsg(arName, text, true);
     } catch (e) { alert("Gagal kirim: " + String(e)); }
   });
@@ -850,8 +848,13 @@ function init() {
   applyProfile();
   freezeAvatars();
   renderFabBadge();
-  scheduleBgPoll();
-  document.addEventListener("visibilitychange", scheduleBgPoll);
+  startLiveListener();
+  syncGroupWatch();
+  const reportForeground = () => {
+    invoke("mma_set_app_foreground", { foreground: !document.hidden }).catch(() => { /* abaikan */ });
+  };
+  reportForeground();
+  document.addEventListener("visibilitychange", () => { reportForeground(); });
   void refreshAccountCache();
   window.setInterval(() => { void refreshAccountCache(); }, 30000);
   invoke("plugin:notification|register_action_types", {
@@ -866,7 +869,7 @@ function init() {
       const code = map[String(event.payload.id)];
       const text = event.payload.text?.trim();
       if (!code || !text) return;
-      await arCall("room_send", { code, name: arName, text });
+      await invoke("mma_agentschat_send", { code, text });
     } catch { /* balasan gagal terkirim */ }
   }).catch(() => { /* abaikan */ });
 }

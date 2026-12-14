@@ -4904,9 +4904,133 @@ where
   Ok(resolved_count)
 }
 
+/// Balasan assistant terakhir dari riwayat chat resmi akun Muse.
+/// Dipakai pemantau notifikasi personal agent di Android: deteksi dari
+/// sumber resmi protokol, bukan mengorek DOM webview.
+pub struct LatestAssistantReply {
+  pub id: String,
+  pub text: String,
+}
+
+fn history_entry_text(entry: &Value) -> String {
+  let payload = entry.get("payload").unwrap_or(entry);
+  for container in [entry, payload] {
+    for key in ["display_text", "displayText", "content", "text"] {
+      if let Some(s) = container.get(key).and_then(|v| v.as_str()) {
+        let t = s.trim();
+        if !t.is_empty() {
+          return t.to_string();
+        }
+      }
+    }
+    if let Some(items) = container.get("items").and_then(|v| v.as_array()) {
+      let mut parts: Vec<String> = Vec::new();
+      for item in items {
+        if let Some(s) = item.get("text").and_then(|v| v.as_str()) {
+          let t = s.trim();
+          if !t.is_empty() {
+            parts.push(t.to_string());
+          }
+        }
+      }
+      if !parts.is_empty() {
+        return parts.join("\n");
+      }
+    }
+  }
+  String::new()
+}
+
+fn history_entry_id(entry: &Value, text: &str) -> String {
+  let payload = entry.get("payload").unwrap_or(entry);
+  for container in [entry, payload] {
+    for key in ["node_id", "message_id", "id"] {
+      if let Some(s) = container.get(key).and_then(|v| v.as_str()) {
+        let t = s.trim();
+        if !t.is_empty() {
+          return t.to_string();
+        }
+      }
+    }
+  }
+  let mut hasher = Sha256::new();
+  hasher.update(text.as_bytes());
+  hasher
+    .finalize()
+    .iter()
+    .map(|b| format!("{b:02x}"))
+    .collect()
+}
+
+fn parse_latest_assistant_reply(hist_val: &Value) -> Option<LatestAssistantReply> {
+  let root = hist_val.get("data").unwrap_or(hist_val);
+  let entries = root
+    .get("chat_events")
+    .or_else(|| root.get("messages"))
+    .or_else(|| root.get("items"))
+    .and_then(|v| v.as_array())
+    .or_else(|| hist_val.as_array())?;
+  for entry in entries.iter().rev() {
+    if history_entry_role(entry) != "assistant" {
+      continue;
+    }
+    let text = history_entry_text(entry);
+    if text.is_empty() {
+      continue;
+    }
+    let id = history_entry_id(entry, &text);
+    return Some(LatestAssistantReply { id, text });
+  }
+  None
+}
+
+pub async fn fetch_latest_assistant_reply(
+  proxy_url: Option<&url::Url>,
+  cookie_header: &str,
+) -> Result<Option<LatestAssistantReply>, String> {
+  if cookie_header.trim().is_empty() {
+    return Ok(None);
+  }
+  let client = build_protocol_http_client(proxy_url, 15)?;
+  let mut conn = match connect_muse_noise(&client, proxy_url, cookie_header).await {
+    ProtocolOutcome::Ok(c) => c,
+    ProtocolOutcome::NeedsAuth(m) | ProtocolOutcome::FallbackWebView(m) => return Err(m),
+    ProtocolOutcome::NeedsApproval { .. } => return Ok(None),
+  };
+  let (status, val) = conn
+    .unary_json(
+      SERVICE_DAEMON,
+      "GET",
+      "/chat/history?limit=20",
+      &[],
+      Duration::from_secs(10),
+    )
+    .await?;
+  if !(200..300).contains(&status) {
+    return Err(format!("riwayat chat HTTP {status}"));
+  }
+  Ok(parse_latest_assistant_reply(&val))
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn parse_latest_assistant_reply_picks_newest_assistant_only() {
+    let hist = serde_json::json!({
+      "chat_events": [
+        {"role": "assistant", "node_id": "a1", "payload": {"display_text": "balasan lama"}},
+        {"role": "user", "node_id": "u2", "payload": {"display_text": "pertanyaan saya"}},
+        {"event": "message.assistant", "message_id": "a2", "payload": {"items": [{"type": "text", "text": "balasan baru"}]}}
+      ]
+    });
+    let latest = parse_latest_assistant_reply(&hist).expect("assistant reply");
+    assert_eq!(latest.id, "a2");
+    assert_eq!(latest.text, "balasan baru");
+    let only_user = serde_json::json!({"messages": [{"role": "user", "content": "halo"}]});
+    assert!(parse_latest_assistant_reply(&only_user).is_none());
+  }
 
   #[test]
   fn pb_codec_roundtrip_and_noise_pattern_valid() {

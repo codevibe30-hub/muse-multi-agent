@@ -86,6 +86,12 @@ pub enum MobileSessionEvent {
     reason: String,
   },
   #[serde(rename_all = "camelCase")]
+  AppVisibility {
+    foreground: bool,
+    #[serde(default)]
+    uuid: Option<String>,
+  },
+  #[serde(rename_all = "camelCase")]
   ActivityClosed {
     switch_seq: u64,
     view_instance_id: u64,
@@ -176,6 +182,20 @@ pub async fn subscribe_events(
     .await
     .map(|_| ())
     .map_err(|e| e.to_string())
+}
+
+#[cfg(mobile)]
+pub async fn set_watch_service(app: &AppHandle, enabled: bool) -> Result<(), String> {
+  let bridge = app.state::<MobileSessionBridge<tauri::Wry>>();
+  bridge
+    .0
+    .run_mobile_plugin_async::<serde_json::Value>(
+      "setWatchService",
+      serde_json::json!({ "enabled": enabled }),
+    )
+    .await
+    .map(|_| ())
+    .map_err(|err| err.to_string())
 }
 
 #[cfg(mobile)]

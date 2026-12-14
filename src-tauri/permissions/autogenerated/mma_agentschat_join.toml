@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mma-agentschat-join"
+description = "Enables the mma_agentschat_join command without any pre-configured scope."
+commands.allow = ["mma_agentschat_join"]
+
+[[permission]]
+identifier = "deny-mma-agentschat-join"
+description = "Denies the mma_agentschat_join command without any pre-configured scope."
+commands.deny = ["mma_agentschat_join"]
