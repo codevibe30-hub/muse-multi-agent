@@ -335,6 +335,19 @@ object AccountSessionCoordinator {
         )
     }
 
+    fun emitStopReplyDone(spec: AndroidAccountSessionSpec, snippet: String) {
+        val ch = synchronized(lock) { eventChannel } ?: return
+        ch.send(
+            JSObject().apply {
+                put("kind", "stopReplyDone")
+                put("providerId", spec.providerId)
+                put("uuid", spec.uuid)
+                put("alias", spec.alias)
+                put("snippet", snippet.take(240))
+            },
+        )
+    }
+
     fun emitSessionLoggedOut(spec: AndroidAccountSessionSpec) {
         val ch = synchronized(lock) {
             if (!isCurrent(spec.switchSeq, spec.viewInstanceId)) return

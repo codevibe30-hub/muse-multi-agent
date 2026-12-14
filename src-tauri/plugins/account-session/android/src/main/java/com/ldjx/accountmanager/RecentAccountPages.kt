@@ -83,9 +83,11 @@ internal object RecentAccountPages : ComponentCallbacks2 {
             return
         }
         view.webViewClient = parkedClient
-        view.onPause()
+        // Timer JS pemantau tombol Stop dibiarkan hidup di halaman parkir
+        // (maks 2 halaman, kedaluwarsa 120 detik) supaya balasan yang
+        // selesai sesudah pindah akun tetap terdeteksi.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            view.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_WAIVED, true)
+            view.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, false)
         }
         val context = view.context as MutableContextWrapper
         context.baseContext = context.applicationContext

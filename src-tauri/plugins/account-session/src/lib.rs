@@ -134,6 +134,13 @@ pub enum MobileSessionEvent {
     provider_id: String,
     uuid: String,
   },
+  #[serde(rename_all = "camelCase")]
+  StopReplyDone {
+    provider_id: String,
+    uuid: String,
+    alias: String,
+    snippet: String,
+  },
 }
 
 #[cfg(mobile)]

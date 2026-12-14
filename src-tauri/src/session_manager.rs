@@ -55,6 +55,100 @@ const GROUP_MAX_CONCURRENT_WORKERS: usize = 6;
 #[cfg(desktop)]
 const MAX_CONCURRENT_PREWARMS: usize = 3;
 
+/// Pemantau tombol Stop untuk Android (v0.0.8), ditulis sendiri dari ide
+/// deteksi "selesai menjawab" lewat hilangnya tombol Stop di halaman Muse.
+/// Polling 1,5 detik; wajib melihat Stop dulu, lalu hilang 2 polling
+/// berurutan (debounce ~3 detik) sebelum melapor lewat jembatan
+/// MmaStopNotify. Selector belum teruji di halaman Muse asli dari VM ini
+/// (tidak ada sesi login di sini); dibuktikan di HP Baginda Raja.
+#[cfg(mobile)]
+const STOP_REPLY_WATCHER_JS: &str = r#"(() => {
+  try {
+    if (window !== window.top) return;
+    var host = (location.hostname || '').toLowerCase();
+    if (host !== 'muse.ai' && !host.endsWith('.muse.ai')) return;
+    if (window.__mmaStopWatcher) return;
+    window.__mmaStopWatcher = true;
+    var busyPolls = 0;
+    var gonePolls = 0;
+    var baseline = '';
+    var cooldownUntil = 0;
+    function norm(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+    function visible(el) {
+      if (!el || !el.isConnected) return false;
+      var r = el.getBoundingClientRect();
+      if (r.width < 10 || r.height < 10) return false;
+      var st = getComputedStyle(el);
+      return st.display !== 'none' && st.visibility !== 'hidden' && parseFloat(st.opacity || '1') >= 0.05;
+    }
+    function stopVisible() {
+      var btns = document.querySelectorAll('button, [role="button"]');
+      for (var i = 0; i < btns.length; i++) {
+        var b = btns[i];
+        if (b.disabled || b.getAttribute('aria-disabled') === 'true') continue;
+        if (b.closest && b.closest('nav, aside, header')) continue;
+        if (!visible(b)) continue;
+        var lbl = norm((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '') + ' ' + (b.innerText || ''));
+        if (/^(stop|stop generating|berhenti|hentikan)$/i.test(lbl)) return true;
+        if (/\bstop\b/i.test(lbl) && lbl.length <= 24) return true;
+        // Ikon kotak (rect tanpa path lain) di area composer = tombol Stop.
+        var scope = b.closest && b.closest('form, [class*="composer" i], [class*="input" i]');
+        if (scope && scope.querySelector('textarea, [contenteditable="true"], [role="textbox"]')) {
+          var rect = b.querySelector('svg rect');
+          if (rect && !b.querySelector('svg path, svg circle, svg line, svg polyline, svg polygon')) {
+            var w = parseFloat(rect.getAttribute('width') || '0');
+            var h = parseFloat(rect.getAttribute('height') || '0');
+            if (w >= 6 && w <= 22 && h >= 6 && Math.abs(w - h) <= 2) return true;
+          }
+        }
+      }
+      return false;
+    }
+    function lastSnippet() {
+      try {
+        var root = document.querySelector('main, [role="main"]') || document.body;
+        if (!root) return '';
+        var nodes = root.querySelectorAll('[data-message-author-role="assistant"], [data-role="assistant"], [class*="markdown" i], [class*="prose" i], article');
+        for (var i = nodes.length - 1; i >= 0; i--) {
+          var el = nodes[i];
+          if (!visible(el)) continue;
+          if (el.closest && el.closest('nav, aside, header, footer, form')) continue;
+          var txt = norm(el.innerText || el.textContent || '');
+          if (txt.length >= 2) return txt.slice(0, 160);
+        }
+      } catch (_) {}
+      return '';
+    }
+    setInterval(function () {
+      try {
+        if (document.visibilityState === 'hidden' && !window.MmaStopNotify) return;
+        var now = Date.now();
+        if (stopVisible()) {
+          if (busyPolls === 0) baseline = lastSnippet();
+          busyPolls += 1;
+          gonePolls = 0;
+          return;
+        }
+        if (busyPolls === 0) return;
+        gonePolls += 1;
+        if (gonePolls < 2) return;
+        var snippet = lastSnippet();
+        var wasBusy = busyPolls;
+        busyPolls = 0;
+        gonePolls = 0;
+        if (now < cooldownUntil) return;
+        if (wasBusy < 1) return;
+        if (snippet && snippet === baseline) return;
+        cooldownUntil = now + 20000;
+        if (window.MmaStopNotify && typeof window.MmaStopNotify.done === 'function') {
+          window.MmaStopNotify.done(snippet || 'Balasan baru diterima');
+        }
+      } catch (_) {}
+    }, 1500);
+  } catch (_) {}
+})();"#;
+
+
 #[cfg(desktop)]
 const PROTOCOL_CAPTURE_INIT_JS: &str = r#"(() => {
   try {
@@ -5965,6 +6059,7 @@ pub struct SessionManager {
   notification_seq: std::sync::atomic::AtomicI32,
   notification_targets: std::sync::Mutex<HashMap<i32, NotificationClickTarget>>,
   reply_watch_status: std::sync::Mutex<serde_json::Value>,
+  recent_reply_notifications: std::sync::Mutex<HashMap<String, (String, u64)>>,
   alerted_account_states: std::sync::Mutex<HashSet<(AccountKey, String)>>,
   store_mutation_version: AtomicU64,
   last_pushed_mutation_version: AtomicU64,
@@ -6068,6 +6163,7 @@ impl SessionManager {
       notification_seq: std::sync::atomic::AtomicI32::new(100),
       notification_targets: std::sync::Mutex::new(HashMap::new()),
           reply_watch_status: std::sync::Mutex::new(serde_json::json!({"enabled": true, "accounts": [], "lastCheckMs": 0})),
+      recent_reply_notifications: std::sync::Mutex::new(HashMap::new()),
               alerted_account_states: std::sync::Mutex::new(HashSet::new()),
       store_mutation_version: AtomicU64::new(0),
       last_pushed_mutation_version: AtomicU64::new(0),
@@ -6585,7 +6681,12 @@ impl SessionManager {
                   save_baseline(&baseline);
                   let viewing = mgr.main_window_focused.load(Ordering::SeqCst)
                     && active_uuid.as_deref() == Some(key.uuid.as_str());
-                  if !viewing {
+                  if !viewing
+                    && mgr.claim_reply_notification(
+                      &key.uuid,
+                      &Self::format_notification_preview(&reply.text, false, false),
+                    )
+                  {
                     let snippet =
                       Self::format_notification_preview(&reply.text, false, false);
                     mgr
@@ -6718,6 +6819,66 @@ impl SessionManager {
     if perm == PermissionState::Granted {
       let _ = notif.builder().id(notif_id).title(title).body(body).show();
     }
+  }
+
+
+  /// Dedupe dua jalur notifikasi balasan (pemantau native riwayat chat dan
+  /// pemantau tombol Stop di webview): balasan yang sama untuk akun yang
+  /// sama dalam 180 detik hanya dinotifikasi sekali. Cuplikan dibandingkan
+  /// ternormalisasi (awalan 60 karakter) karena teks streaming bisa beda
+  /// panjang antar jalur.
+  fn claim_reply_notification(&self, uuid: &str, snippet: &str) -> bool {
+    let norm: String = snippet
+      .split_whitespace()
+      .collect::<Vec<_>>()
+      .join(" ")
+      .chars()
+      .take(60)
+      .collect::<String>()
+      .to_lowercase();
+    let now = now_ms();
+    if let Ok(mut map) = self.recent_reply_notifications.lock() {
+      if let Some((prev_norm, prev_ms)) = map.get(uuid) {
+        let fresh = now.saturating_sub(*prev_ms) < 180_000;
+        let same = !norm.is_empty()
+          && !prev_norm.is_empty()
+          && (norm.starts_with(prev_norm.as_str()) || prev_norm.starts_with(norm.as_str()));
+        if fresh && same {
+          return false;
+        }
+      }
+      map.insert(uuid.to_string(), (norm, now));
+      true
+    } else {
+      true
+    }
+  }
+
+  /// Batalkan notifikasi balasan akun ini saat akunnya dibuka/dilihat.
+  fn cancel_account_notifications(&self, app: &AppHandle, uuid: &str) {
+    let ids: Vec<i32> = if let Ok(mut map) = self.notification_targets.lock() {
+      let ids: Vec<i32> = map
+        .iter()
+        .filter(|(_, t)| t.account_uuid.as_deref() == Some(uuid))
+        .map(|(id, _)| *id)
+        .collect();
+      for id in &ids {
+        map.remove(id);
+      }
+      ids
+    } else {
+      Vec::new()
+    };
+    if ids.is_empty() {
+      return;
+    }
+    #[cfg(mobile)]
+    {
+      use tauri_plugin_notification::NotificationExt;
+      let _ = app.notification().remove_active(ids);
+    }
+    #[cfg(not(mobile))]
+    let _ = (app, ids);
   }
 
   #[allow(clippy::too_many_arguments)]
@@ -25106,10 +25267,11 @@ impl SessionManager {
     let approve_js = format!(
       "(() => {{\n  if (window !== window.top) return;\n  window.__maamAutoApprove = {flag};\n{WEBVIEW_AUTO_APPROVE_WATCHER_JS}\n  if (window.__maamAutoApprove === true && typeof window.__maamScanAutoApprove === 'function') {{\n    window.__maamScanAutoApprove();\n  }}\n}})();"
     );
-    match timezone.map(platform::build_timezone_override_init_js) {
-      Some(tz_js) if !tz_js.trim().is_empty() => Some(format!("{tz_js}\n{approve_js}")),
-      _ => Some(approve_js),
-    }
+    let base = match timezone.map(platform::build_timezone_override_init_js) {
+      Some(tz_js) if !tz_js.trim().is_empty() => format!("{tz_js}\n{approve_js}"),
+      _ => approve_js,
+    };
+    Some(format!("{base}\n{STOP_REPLY_WATCHER_JS}"))
   }
 
 
@@ -25534,8 +25696,58 @@ impl SessionManager {
         };
         self.emit_snapshot(app, &snap);
       }
-      MobileSessionEvent::AppVisibility { foreground, .. } => {
+      MobileSessionEvent::AppVisibility { foreground, uuid } => {
         self.set_main_window_focused(foreground);
+        if foreground {
+          if let Some(uuid) = uuid.as_deref().and_then(normalize_uuid) {
+            self.cancel_account_notifications(app, &uuid);
+          }
+        }
+      }
+      MobileSessionEvent::StopReplyDone {
+        provider_id,
+        uuid,
+        alias,
+        snippet,
+      } => {
+        // Jalur tombol Stop (v0.0.8): webview akun melapor balasan selesai.
+        // Satu pintu dengan pemantau native: dedupe + supresi akun yang
+        // sedang dilihat, judul nama akun, isi cuplikan jawaban.
+        let Some(norm_uuid) = normalize_uuid(&uuid) else {
+          return;
+        };
+        let viewing = {
+          let locked = self.inner.lock().await;
+          self.main_window_focused.load(Ordering::SeqCst)
+            && locked
+              .active_slot
+              .as_ref()
+              .is_some_and(|slot| slot.account_key.uuid == norm_uuid)
+        };
+        let preview = Self::format_notification_preview(&snippet, false, false);
+        if viewing {
+          let _ = self.claim_reply_notification(&norm_uuid, &preview);
+          return;
+        }
+        if !self.claim_reply_notification(&norm_uuid, &preview) {
+          return;
+        }
+        let title = if alias.trim().is_empty() {
+          "Akun Muse".to_string()
+        } else {
+          alias
+        };
+        self
+          .notify_ai_reply(
+            app,
+            "direct",
+            title,
+            preview,
+            Some(provider_id),
+            Some(norm_uuid),
+            None,
+          )
+          .await;
       }
       MobileSessionEvent::ActivityClosed {
         switch_seq,

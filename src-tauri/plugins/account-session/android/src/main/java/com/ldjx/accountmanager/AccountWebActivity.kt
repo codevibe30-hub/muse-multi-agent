@@ -110,6 +110,16 @@ class AccountWebActivity : AppCompatActivity() {
     private val pendingBlobTokens = HashMap<String, BlobInitMeta>()
     private val activeBlobSessions = HashMap<String, BlobTransferSession>()
     private val blobBridge = AndroidBlobDownloadBridge()
+
+    // Jembatan pemantau tombol Stop (v0.0.8): JS di halaman Muse memanggil
+    // done() saat tombol Stop hilang sesudah terlihat; diteruskan ke Rust
+    // sebagai event stopReplyDone untuk dedupe + notifikasi satu pintu.
+    private inner class StopNotifyBridge(private val spec: AndroidAccountSessionSpec) {
+        @JavascriptInterface
+        fun done(snippet: String?) {
+            AccountSessionCoordinator.emitStopReplyDone(spec, snippet.orEmpty())
+        }
+    }
     private var downloadBannerHideRunnable: Runnable? = null
     private var lastDownloadedUri: Uri? = null
     private var lastDownloadedMime: String = "*/*"
@@ -1150,7 +1160,9 @@ class AccountWebActivity : AppCompatActivity() {
     override fun onPause() {
         AccountSessionCoordinator.emitAppVisibility(false, currentSpec?.uuid)
         stopIdentityProbeLoop()
-        mainWebView?.onPause()
+        // WebView akun utama sengaja TIDAK di-onPause: timer JS pemantau
+        // tombol Stop harus tetap jalan saat aplikasi di latar (proses
+        // dijaga foreground service penjaga balasan).
         popupWebView?.onPause()
         super.onPause()
     }
@@ -2196,6 +2208,8 @@ class AccountWebActivity : AppCompatActivity() {
         view.setDownloadListener(null)
         view.removeJavascriptInterface(ANDROID_DOWNLOAD_BRIDGE_NAME)
         if (retain && spec != null) {
+            // Jembatan MmaStopNotify sengaja dipertahankan di halaman parkir
+            // supaya pemantau tombol Stop tetap bisa melapor dari latar.
             view.visibility = View.INVISIBLE
             view.clearFocus()
             view.setOnTouchListener(null)
@@ -2273,6 +2287,9 @@ class AccountWebActivity : AppCompatActivity() {
             }
         }
         wv.addJavascriptInterface(blobBridge, ANDROID_DOWNLOAD_BRIDGE_NAME)
+        if (!isPopup) {
+            wv.addJavascriptInterface(StopNotifyBridge(spec), "MmaStopNotify")
+        }
         wv.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             handleDownloadRequest(wv, spec, url, userAgent, contentDisposition, mimeType, isPopup)
         })
