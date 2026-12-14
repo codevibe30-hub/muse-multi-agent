@@ -326,6 +326,22 @@ async fn fetch_text_with_status(
 }
 
 pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, String> {
+  // Clone v0.0.3 (package terpisah): periksa pembaruan dimatikan supaya tidak
+  // mengunduh APK aplikasi utama yang package-nya berbeda.
+  let current_version = app.package_info().version.to_string();
+  return Ok(UpdateCheckResult {
+    current_version: current_version.clone(),
+    latest_version: current_version,
+    has_update: false,
+    release_notes: "Versi clone v0.0.3. Pembaruan otomatis dimatikan untuk clone ini.".to_string(),
+    pub_date: None,
+    download_url: None,
+    sha256: None,
+    filename: None,
+    size: None,
+    release_page_url: RELEASES_PAGE_URL.to_string(),
+  });
+  #[allow(unreachable_code)]
   let current_version = app.package_info().version.to_string();
   let platform_key = crate::platform::current_platform_name();
   let user_agent = format!("multi-agent-account-manager/{current_version}");
@@ -828,6 +844,10 @@ pub async fn download_and_install_update(
   app: &AppHandle,
   req: InstallUpdateRequest,
 ) -> Result<InstallUpdateOutcome, String> {
+  // Clone v0.0.3: unduh/install pembaruan dimatikan (package berbeda dari aplikasi utama).
+  let _ = (app, &req);
+  return Err("Pembaruan otomatis dimatikan untuk clone v0.0.3 ini.".to_string());
+  #[allow(unreachable_code)]
   let validated_url = validate_download_url(&req.download_url)?;
   let _guard = UpdateLockGuard::try_acquire()?;
   let current_version = app.package_info().version.to_string();
