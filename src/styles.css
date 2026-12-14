@@ -15,7 +15,7 @@
   --primary: #0064e0;
   --primary-hover: #0054bd;
   --primary-soft: rgba(0, 100, 224, 0.11);
-  --online: #10b981;
+  --online: #6366f1;
   --danger: #ef4444;
   --danger-hover: #dc2626;
   --danger-soft: #fef2f2;
@@ -681,7 +681,7 @@ body,
 }
 
 .proxy-status-icon.is-ok {
-  color: #16a34a;
+  color: #6366f1;
   background: rgba(22, 163, 74, 0.12);
 }
 
@@ -2717,7 +2717,7 @@ body,
   --primary: #3b82f6;
   --primary-hover: #2563eb;
   --primary-soft: rgba(59, 130, 246, 0.22);
-  --online: #10b981;
+  --online: #6366f1;
   --danger: #f87171;
   --danger-hover: #ef4444;
   --danger-soft: rgba(239, 68, 68, 0.16);
@@ -3174,7 +3174,7 @@ body,
 }
 
 .cue-sub-pill.ok {
-  color: #16a34a;
+  color: #6366f1;
 }
 
 .cue-sub-pill.warn {
@@ -5313,7 +5313,7 @@ body,
 }
 
 .avatar.ext-cli {
-  background: linear-gradient(135deg, #059669, #0d9488);
+  background: linear-gradient(135deg, #4f46e5, #0d9488);
   color: #ffffff;
 }
 
@@ -5698,9 +5698,9 @@ body,
 }
 
 .target-auto-chip.active {
-  background: #10b981;
+  background: #6366f1;
   border-style: solid;
-  border-color: #10b981;
+  border-color: #6366f1;
   color: #ffffff;
 }
 
@@ -5727,8 +5727,8 @@ body,
 }
 
 :root[data-theme="dark"] .target-auto-chip.active {
-  background: #059669;
-  border-color: #10b981;
+  background: #4f46e5;
+  border-color: #6366f1;
   color: #ffffff;
 }
 
@@ -5917,11 +5917,11 @@ body,
 }
 
 .sync-account-pick-auth.ok {
-  color: #16a34a;
+  color: #6366f1;
 }
 
 :root[data-theme="dark"] .sync-account-pick-auth.ok {
-  color: #4ade80;
+  color: #a5b4fc;
 }
 
 .sync-privacy-note {
@@ -6990,7 +6990,7 @@ body,
   --wx-rail-icon: #5c5c5c;
   --wx-rail-hover: rgba(0, 0, 0, 0.055);
   --wx-rail-hover-text: #111111;
-  --wx-rail-active: #07c160;
+  --wx-rail-active: #6366f1;
   --wx-rail-divider: #e0e0e0;
   --wx-list-bg: #f7f7f7;
   --wx-list-hover: #eaeaea;
@@ -7005,7 +7005,7 @@ body,
   --wx-bubble-user: #95ec69;
   --wx-bubble-user-text: #111111;
   --wx-bubble-ai: #ffffff;
-  --wx-accent: #07c160;
+  --wx-accent: #6366f1;
   --wx-accent-hover: #06ad56;
   --wx-text: #111111;
   --wx-text-sub: #6b6b6b;
@@ -7024,7 +7024,7 @@ body,
   --wx-rail-icon: #8f8f8f;
   --wx-rail-hover: rgba(255, 255, 255, 0.07);
   --wx-rail-hover-text: #ffffff;
-  --wx-rail-active: #07c160;
+  --wx-rail-active: #6366f1;
   --wx-rail-divider: rgba(255, 255, 255, 0.08);
   --wx-list-bg: #1e1e1e;
   --wx-list-hover: #282828;
@@ -7039,7 +7039,7 @@ body,
   --wx-bubble-user: #2b6e3f;
   --wx-bubble-user-text: #f3f4f6;
   --wx-bubble-ai: #262626;
-  --wx-accent: #07c160;
+  --wx-accent: #6366f1;
   --wx-accent-hover: #09d169;
   --wx-text: #e8e8e8;
   --wx-text-sub: #9ca3af;
@@ -7213,7 +7213,7 @@ body,
 }
 
 .sync-rail-dot.online {
-  background: #10b981;
+  background: #6366f1;
 }
 
 .sync-rail-dot.connecting {
@@ -7628,7 +7628,7 @@ body,
 }
 
 .wx-group-avatar {
-  background: linear-gradient(135deg, #07c160, #059669);
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
 }
 
 .wx-ext-avatar {
@@ -7674,7 +7674,7 @@ body,
 }
 
 .wx-online-pip {
-  background: #07c160;
+  background: #6366f1;
 }
 
 .wx-warn-pip {
@@ -7731,7 +7731,7 @@ body,
 
 .wx-brand-tag.group {
   background: rgba(7, 193, 96, 0.14);
-  color: #07c160;
+  color: #6366f1;
 }
 
 .wx-brand-tag.ext {
@@ -7862,7 +7862,7 @@ body,
 
 .wx-brand-tag.proto {
   background: rgba(7, 193, 96, 0.14);
-  color: #07c160;
+  color: #6366f1;
 }
 
 .wx-brand-tag.web {
@@ -7889,7 +7889,7 @@ body,
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: #07c160;
+  background: #6366f1;
 }
 
 .wx-mini-quota.low > i,
@@ -7925,7 +7925,7 @@ body,
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: #07c160;
+  background: #6366f1;
 }
 
 .wx-quota-bar.low > i {
@@ -8065,7 +8065,7 @@ body,
   font-size: 10.5px;
   font-weight: 560;
   background: rgba(16, 185, 129, 0.12);
-  color: #059669;
+  color: #4f46e5;
   flex-shrink: 0;
 }
 
@@ -8073,7 +8073,7 @@ body,
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: #10b981;
+  background: #6366f1;
 }
 
 .wx-quota-popover-badge.low {
@@ -8159,7 +8159,7 @@ body,
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #07c160, #059669);
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
   color: #ffffff;
   border-radius: 4px;
   font-weight: 600;
@@ -8185,7 +8185,7 @@ body,
 }
 
 .wx-gg-cell.muse {
-  background: #10b981;
+  background: #6366f1;
 }
 
 .wx-gg-cell.ext {
@@ -8217,7 +8217,7 @@ body,
 }
 
 .wx-presence-dot.online {
-  background: #07c160;
+  background: #6366f1;
 }
 
 .wx-presence-dot.low {
@@ -8263,7 +8263,7 @@ body,
 }
 
 .wx-pin-btn.pinned {
-  color: #07c160;
+  color: #6366f1;
 }
 
 .wx-contacts-toolbar {
@@ -8359,7 +8359,7 @@ body,
   align-items: center;
   justify-content: center;
   color: #ffffff;
-  background: #07c160;
+  background: #6366f1;
 }
 
 .wx-group-icon-pill.ext {
@@ -8698,7 +8698,7 @@ body,
 
 .wx-stage-mode-pill.webview {
   background: rgba(7, 193, 96, 0.14);
-  color: #07c160;
+  color: #6366f1;
 }
 
 .wx-stage-actions {
@@ -9129,7 +9129,7 @@ body,
 }
 
 .wx-hdr-presence.online {
-  background: #07c160;
+  background: #6366f1;
 }
 
 .wx-hdr-presence.low {
@@ -9168,7 +9168,7 @@ body,
 
 .wx-mode-opt.active {
   background: var(--wx-card-bg);
-  color: #07c160;
+  color: #6366f1;
   font-weight: 600;
   cursor: default;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
@@ -9176,7 +9176,7 @@ body,
 
 .wx-stage-mode-pill.proto {
   background: rgba(7, 193, 96, 0.14);
-  color: #07c160;
+  color: #6366f1;
 }
 
 .wx-stage-quota-pill.critical {
@@ -9524,7 +9524,7 @@ body,
 }
 
 .wx-desktop .chat-user-avatar {
-  background: #07c160;
+  background: #6366f1;
   border-radius: 6px;
 }
 
@@ -9542,7 +9542,7 @@ body,
 .wx-desktop .group-target-chip.active {
   background: rgba(7, 193, 96, 0.14);
   border-color: rgba(7, 193, 96, 0.45);
-  color: #07c160;
+  color: #6366f1;
 }
 
 .wx-desktop > .inline-modal {
@@ -9645,7 +9645,7 @@ body,
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #07c160;
+  background: #6366f1;
   flex-shrink: 0;
 }
 
@@ -9693,7 +9693,7 @@ body,
   --wx-mob-text: #111111;
   --wx-mob-sub: #7f7f7f;
   --wx-mob-muted: #b2b2b2;
-  --wx-mob-accent: #07c160;
+  --wx-mob-accent: #6366f1;
   --wx-mob-bubble-user: #95ec69;
   --wx-mob-bubble-user-text: #111111;
   --wx-mob-bubble-ai: #ffffff;
@@ -9754,7 +9754,7 @@ body,
   --wx-mob-text: #e6e6e6;
   --wx-mob-sub: #8e8e93;
   --wx-mob-muted: #636366;
-  --wx-mob-accent: #07c160;
+  --wx-mob-accent: #6366f1;
   --wx-mob-bubble-user: #2b7a4b;
   --wx-mob-bubble-user-text: #e9f9ef;
   --wx-mob-bubble-ai: #262626;
@@ -10261,7 +10261,7 @@ body,
 
 .wx-pane-toggle-btn.active {
   background: rgba(7, 193, 96, 0.14);
-  color: #07c160;
+  color: #6366f1;
 }
 
 .wx-pane-toggle-floating {
@@ -10574,7 +10574,7 @@ body.wx-col-resizing * {
   padding: 1px 6px;
   border-radius: 4px;
   background: rgba(7, 193, 96, 0.14);
-  color: #07c160;
+  color: #6366f1;
   font-weight: 600;
 }
 
@@ -10635,7 +10635,7 @@ body.wx-col-resizing * {
 }
 
 .dash-kpi-card.ok .dash-kpi-val {
-  color: #07c160;
+  color: #6366f1;
 }
 
 .dash-kpi-card.warn .dash-kpi-val {
@@ -10782,7 +10782,7 @@ body.wx-col-resizing * {
 
 .dash-status-pill.ok {
   background: rgba(7, 193, 96, 0.14);
-  color: #07c160;
+  color: #6366f1;
 }
 
 .dash-status-pill.warn,
@@ -10965,7 +10965,7 @@ body.wx-col-resizing * {
 }
 
 :root[data-theme="dark"] .pool-sub-latency.fast {
-  color: #4ade80;
+  color: #a5b4fc;
   background: rgba(34, 197, 94, 0.16);
 }
 
@@ -11074,7 +11074,7 @@ body.wx-col-resizing * {
 
 .self-hosted-badge.online {
   background: rgba(16, 185, 129, 0.14);
-  color: #059669;
+  color: #4f46e5;
 }
 
 .self-hosted-badge.connecting {
@@ -11371,7 +11371,7 @@ body.wx-col-resizing * {
   border-radius: 999px;
   border: 1px solid rgba(22, 163, 74, 0.35);
   background: rgba(22, 163, 74, 0.12);
-  color: #16a34a;
+  color: #6366f1;
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
@@ -11937,7 +11937,7 @@ body.wx-col-resizing * {
 
 .ext-cap-badge.cu {
   background: rgba(16, 185, 129, 0.14);
-  color: #059669;
+  color: #4f46e5;
 }
 
 .cu-settings-box {
@@ -11960,7 +11960,7 @@ body.wx-col-resizing * {
 
 .cu-perm-pill.ok {
   background: rgba(16, 185, 129, 0.12);
-  color: #059669;
+  color: #4f46e5;
   border-color: rgba(16, 185, 129, 0.3);
 }
 
@@ -12045,7 +12045,7 @@ body.wx-col-resizing * {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #10b981;
+  background: #6366f1;
   box-shadow: 0 0 0 1.5px var(--bg-rail, #eef2f7);
 }
 
@@ -12116,7 +12116,7 @@ body.wx-col-resizing * {
 .mcp-test-ok {
   margin-top: 3px;
   font-size: 11px;
-  color: #16a34a;
+  color: #6366f1;
   word-break: break-word;
 }
 
@@ -12298,3 +12298,153 @@ button:active, .me-cell:active, .im-chat-row:active, .qq-section-head:active {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Avatar/foto profil diam: tidak ikut animasi UI apa pun */
+.me-profile-logo, .mma-avatar, .me-profile-card,
+.me-scroll-content > *:has(.me-profile-logo),
+.mobile-im-body > *:has(.me-profile-logo) {
+  animation: none !important;
+  transform: none !important;
+  transition: none !important;
+}
+
+/* Rombak visual v0.0.4: gradasi terlihat, satu aksen biru-violet, tanpa hijau */
+:root {
+  --primary: #6366f1;
+  --primary-hover: #4f46e5;
+  --primary-soft: rgba(99, 102, 241, 0.16);
+  --accent: #6366f1;
+  --online: #6366f1;
+}
+html, body, #app {
+  background:
+    radial-gradient(120% 70% at 15% 0%, rgba(124, 58, 237, 0.38), transparent 60%),
+    radial-gradient(110% 65% at 90% 12%, rgba(37, 99, 235, 0.34), transparent 60%),
+    radial-gradient(100% 60% at 50% 105%, rgba(13, 148, 136, 0.26), transparent 62%),
+    linear-gradient(160deg, #17122b 0%, #0d1226 48%, #081a24 100%) !important;
+}
+:root:not([data-theme="dark"]) html, :root:not([data-theme="dark"]) body {
+  background:
+    radial-gradient(120% 70% at 15% 0%, rgba(167, 139, 250, 0.45), transparent 60%),
+    radial-gradient(110% 65% at 90% 12%, rgba(96, 165, 250, 0.42), transparent 60%),
+    radial-gradient(100% 60% at 50% 105%, rgba(45, 212, 191, 0.34), transparent 62%),
+    linear-gradient(160deg, #efeaff 0%, #e3ecff 52%, #dcf5f0 100%) !important;
+}
+.mobile-im-body, .mobile-im, .wx-mobile, .me-scroll-content, .qq-group-list {
+  background: transparent !important;
+}
+.mobile-im-header {
+  background: rgba(23, 20, 48, 0.55) !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255,255,255,0.14) !important;
+  border-radius: 0 0 22px 22px;
+}
+:root:not([data-theme="dark"]) .mobile-im-header { background: rgba(255,255,255,0.55) !important; }
+.mobile-bottom-nav {
+  margin: 0 14px calc(env(safe-area-inset-bottom, 0px) + 12px) !important;
+  padding: 8px !important;
+  border-radius: 26px !important;
+  background: rgba(24, 21, 52, 0.62) !important;
+  border: 1px solid rgba(255,255,255,0.20) !important;
+  box-shadow: 0 16px 40px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.18) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+}
+:root:not([data-theme="dark"]) .mobile-bottom-nav { background: rgba(255,255,255,0.62) !important; }
+.mobile-nav-item {
+  border-radius: 19px !important;
+  color: rgba(226, 232, 255, 0.62) !important;
+  gap: 3px !important;
+  padding: 7px 0 6px !important;
+  font-size: 11.5px !important;
+  font-weight: 600;
+}
+:root:not([data-theme="dark"]) .mobile-nav-item { color: rgba(49, 46, 99, 0.60) !important; }
+.mobile-nav-item.active {
+  background: linear-gradient(135deg, rgba(99,102,241,0.85), rgba(59,130,246,0.85)) !important;
+  color: #fff !important;
+  box-shadow: 0 8px 20px rgba(79,70,229,0.45), inset 0 1px 0 rgba(255,255,255,0.35);
+}
+.mobile-nav-icon svg { width: 23px; height: 23px; display: block; }
+.qq-section, .me-section, .im-chat-list, .modal-card {
+  background: rgba(30, 27, 64, 0.52) !important;
+  border: 1px solid rgba(255,255,255,0.16) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.12) !important;
+}
+:root:not([data-theme="dark"]) .qq-section, :root:not([data-theme="dark"]) .me-section,
+:root:not([data-theme="dark"]) .im-chat-list, :root:not([data-theme="dark"]) .modal-card {
+  background: rgba(255,255,255,0.58) !important;
+  border-color: rgba(255,255,255,0.65) !important;
+}
+.wx-search-box, .modal-input {
+  border-radius: 16px !important;
+  background: rgba(255,255,255,0.10) !important;
+  border: 1px solid rgba(255,255,255,0.16) !important;
+}
+.wx-empty-col, .empty-list, .group-empty-chat {
+  min-height: 52vh;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 32px 24px !important;
+}
+.empty-icon-circle {
+  width: 88px !important; height: 88px !important;
+  border-radius: 28px !important;
+  background: rgba(255,255,255,0.10) !important;
+  border: 1px solid rgba(255,255,255,0.20) !important;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 14px 34px rgba(0,0,0,0.30);
+}
+.wx-empty-text, .group-empty-desc { font-size: 13.5px !important; line-height: 1.6; max-width: 300px; }
+.group-empty-title { font-size: 17px !important; font-weight: 750; }
+button.primary, .btn-primary, .wx-pill-btn.primary {
+  background: linear-gradient(135deg, #6366f1, #3b82f6) !important;
+  border-color: transparent !important;
+  color: #fff !important;
+}
+.me-profile-logo, .mma-avatar, .me-profile-card,
+.me-scroll-content > *:has(.me-profile-logo),
+.mobile-im-body > *:has(.me-profile-logo) {
+  animation: none !important; transform: none !important; transition: none !important;
+}
+
+/* Halus, tidak kasar/kaku */
+button, .me-cell, .im-chat-row, .wx-contact-row, .qq-section-head, .mobile-nav-item, .preset-chip, .wx-pill-btn {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease !important;
+}
+button:active, .me-cell:active, .im-chat-row:active, .wx-contact-row:active {
+  transform: scale(0.985) !important;
+}
+.modal-card { border-radius: 24px !important; }
+.qq-section, .me-section { border-radius: 20px !important; margin-left: 12px; margin-right: 12px; }
+.im-chat-row, .wx-contact-row { border-radius: 16px; margin: 2px 8px; }
+.wx-search-box { min-height: 44px; }
+.mobile-im-header { padding-left: 16px; padding-right: 16px; }
+.im-chat-list, .qq-group-list, .me-scroll-content { scrollbar-width: none; }
+.im-chat-list::-webkit-scrollbar, .qq-group-list::-webkit-scrollbar { display: none; }
+.me-profile-logo, .mma-avatar, .mma-site-icon {
+  animation: none !important; transform: none !important; transition: none !important;
+}
+
+/* Acuan gaya: Stringers design-md/telegram (MIT, komako-workshop/stringers)
+   + saringan anti-slop antislop-ui/antislop-layoutmobile (MIT, miqdadbadjuber/anti-slop).
+   Pengecualian keputusan pemilik: glassmorphism + aksen biru-violet dipertahankan. */
+:root {
+  --mma-gutter: 16px;
+  --mma-radius-search: 12px;
+  --mma-radius-card: 20px;
+  --mma-radius-sheet: 24px;
+  --mma-row-min: 64px;
+}
+.mobile-im-header { padding-left: var(--mma-gutter); padding-right: var(--mma-gutter); }
+.qq-group-list, .me-scroll-content { padding-left: 4px; padding-right: 4px; }
+.im-chat-row, .wx-contact-row { min-height: var(--mma-row-min); align-items: center; }
+.mobile-nav-item, .me-cell, .qq-section-head { min-height: 48px; }
+.wx-search-box { border-radius: var(--mma-radius-search) !important; }
+.modal-card { border-radius: var(--mma-radius-sheet) !important; }
+.qq-section, .me-section { border-radius: var(--mma-radius-card) !important; }
+.im-chat-name, .wx-contact-name { font-size: 16px; font-weight: 600; letter-spacing: -0.2px; }
+.im-chat-preview { font-size: 13.5px; line-height: 1.45; }
+.im-chat-time, .wx-unread-badge { font-variant-numeric: tabular-nums; }

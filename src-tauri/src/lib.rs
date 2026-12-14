@@ -3023,6 +3023,18 @@ pub fn run() {
           if performed.action_id() == "dismiss" {
             return;
           }
+          if performed.action_id() == "mma-reply" {
+            if let (Some(notif_id), Some(text)) = (
+              performed.notification().map(|n| n.id()),
+              performed.input_value(),
+            ) {
+              let _ = app_notif.emit(
+                "mma-notification-reply",
+                serde_json::json!({ "id": notif_id, "text": text }),
+              );
+            }
+            return;
+          }
           #[cfg(desktop)]
           if let Some(win) = app_notif.get_window("main") {
             let _ = win.unminimize();
