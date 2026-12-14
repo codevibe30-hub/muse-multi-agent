@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mma-watch-service-restart"
+description = "Enables the mma_watch_service_restart command without any pre-configured scope."
+commands.allow = ["mma_watch_service_restart"]
+
+[[permission]]
+identifier = "deny-mma-watch-service-restart"
+description = "Denies the mma_watch_service_restart command without any pre-configured scope."
+commands.deny = ["mma_watch_service_restart"]

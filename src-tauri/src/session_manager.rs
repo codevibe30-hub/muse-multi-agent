@@ -5981,6 +5981,7 @@ pub struct SessionManager {
   notification_targets: std::sync::Mutex<HashMap<i32, NotificationClickTarget>>,
   group_watch: std::sync::Mutex<GroupWatchConfig>,
   group_notif_map: std::sync::Mutex<HashMap<i32, String>>,
+  reply_watch_status: std::sync::Mutex<serde_json::Value>,
   agentschat_tx: std::sync::Mutex<Option<tokio::sync::mpsc::UnboundedSender<String>>>,
   agentschat_id: std::sync::Mutex<Option<String>>,
   alerted_account_states: std::sync::Mutex<HashSet<(AccountKey, String)>>,
@@ -6087,6 +6088,7 @@ impl SessionManager {
       notification_targets: std::sync::Mutex::new(HashMap::new()),
       group_watch: std::sync::Mutex::new(GroupWatchConfig::default()),
       group_notif_map: std::sync::Mutex::new(HashMap::new()),
+      reply_watch_status: std::sync::Mutex::new(serde_json::json!({"enabled": true, "accounts": [], "lastCheckMs": 0})),
       agentschat_tx: std::sync::Mutex::new(None),
       agentschat_id: std::sync::Mutex::new(None),
       alerted_account_states: std::sync::Mutex::new(HashSet::new()),
@@ -6515,7 +6517,7 @@ impl SessionManager {
           let locked = mgr.inner.lock().await;
           let mut out: Vec<(AccountKey, String, Option<Url>)> = Vec::new();
           for acc in &locked.store.accounts {
-            if !acc.provider_id.is_muse() || acc.auth_state != AuthState::Authenticated {
+            if !acc.provider_id.is_muse() || acc.auth_state == AuthState::LoggedOut {
               continue;
             }
             if let Ok(proxy) = Self::resolve_account_effective_proxy(&locked.store, acc) {
@@ -6538,22 +6540,35 @@ impl SessionManager {
               .map(|slot| slot.account_key.uuid.clone()),
           )
         };
+        let mut status_accounts: Vec<serde_json::Value> = Vec::new();
         if enabled {
-          for (key, alias, proxy_url) in targets {
+          for (key, alias, proxy_url) in &targets {
+            let key = key.clone();
+            let alias = alias.clone();
+            let proxy_url = proxy_url.clone();
             let cookie_header = mgr
               .read_protocol_cookie_header_for_key(&app, &key)
               .await
               .unwrap_or_default();
             if cookie_header.trim().is_empty() {
+              status_accounts.push(serde_json::json!({"alias": alias, "state": "sesi belum terbaca"}));
               continue;
             }
-            let Ok(Some(reply)) = crate::protocol_muse::fetch_latest_assistant_reply(
+            let reply = match crate::protocol_muse::fetch_latest_assistant_reply(
               proxy_url.as_ref(),
               &cookie_header,
             )
             .await
-            else {
-              continue;
+            {
+              Ok(Some(r)) => r,
+              Ok(None) => {
+                status_accounts.push(serde_json::json!({"alias": alias, "state": "belum ada balasan"}));
+                continue;
+              }
+              Err(e) => {
+                status_accounts.push(serde_json::json!({"alias": alias, "state": format!("gagal cek: {}", e.chars().take(80).collect::<String>())}));
+                continue;
+              }
             };
             use sha2::{Digest, Sha256};
             let mut hasher = Sha256::new();
@@ -6566,19 +6581,28 @@ impl SessionManager {
                 .map(|b| format!("{b:02x}"))
                 .collect(),
             };
-            match baseline.get(&key.uuid) {
+            match baseline.get(&key.uuid).cloned() {
               None => {
-                // Bacaan pertama akun ini: jadikan baseline, jangan notifikasi
-                // balasan lama.
                 baseline.insert(key.uuid.clone(), seen);
                 save_baseline(&baseline);
+                status_accounts.push(serde_json::json!({"alias": alias, "state": "memantau"}));
               }
-              Some(prev) if *prev == seen => {
+              Some(prev) if prev.id == seen.id => {
+                // Balasan yang sama: perbarui hash diam-diam (streaming
+                // lanjutan tidak menotifikasi ulang).
+                if prev.hash != seen.hash {
+                  baseline.insert(key.uuid.clone(), seen);
+                  save_baseline(&baseline);
+                }
                 pending.remove(&key.uuid);
+                status_accounts.push(serde_json::json!({"alias": alias, "state": "memantau"}));
               }
               Some(_) => {
-                if pending.get(&key.uuid) == Some(&seen) {
-                  // Teks stabil dua bacaan: balasan selesai.
+                // Balasan baru: tunggu satu siklus supaya teks agak utuh,
+                // lalu notifikasi sekali per id walau teks masih streaming.
+                // (v0.0.5 menunggu hash persis sama dua bacaan; balasan
+                // panjang yang terus berubah bisa tidak pernah stabil.)
+                if pending.get(&key.uuid).map(|p| p.id.clone()) == Some(seen.id.clone()) {
                   pending.remove(&key.uuid);
                   baseline.insert(key.uuid.clone(), seen);
                   save_baseline(&baseline);
@@ -6598,17 +6622,63 @@ impl SessionManager {
                         None,
                       )
                       .await;
+                    status_accounts.push(serde_json::json!({"alias": alias, "state": "balasan baru dinotifikasi"}));
+                  } else {
+                    status_accounts.push(serde_json::json!({"alias": alias, "state": "balasan baru (akun sedang dibuka)"}));
                   }
                 } else {
                   pending.insert(key.uuid.clone(), seen);
+                  status_accounts.push(serde_json::json!({"alias": alias, "state": "balasan baru terdeteksi"}));
                 }
               }
             }
           }
         }
-        tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+        if let Ok(mut slot) = mgr.reply_watch_status.lock() {
+          *slot = serde_json::json!({
+            "enabled": enabled,
+            "accounts": status_accounts,
+            "lastCheckMs": std::time::SystemTime::now()
+              .duration_since(std::time::UNIX_EPOCH)
+              .map(|d| d.as_millis() as u64)
+              .unwrap_or(0),
+          });
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(10)).await;
       }
     });
+  }
+
+  pub async fn watch_service_status(&self, app: &AppHandle) -> serde_json::Value {
+    #[cfg(mobile)]
+    {
+      if let Ok(v) = crate::platform::mobile::watch_service_status(app).await {
+        return v;
+      }
+    }
+    let _ = app;
+    serde_json::json!({"running": false, "permissionGranted": false, "enabled": false, "lastError": "status penjaga tidak terbaca"})
+  }
+
+  pub async fn restart_watch_service(&self, app: &AppHandle) {
+    #[cfg(mobile)]
+    {
+      let _ = crate::platform::mobile::set_watch_service(app, false).await;
+      let _ = crate::platform::mobile::set_watch_service(app, true).await;
+    }
+    let _ = app;
+  }
+
+  pub async fn open_notification_settings(&self, app: &AppHandle) {
+    #[cfg(mobile)]
+    {
+      let _ = crate::platform::mobile::open_notification_settings(app).await;
+    }
+    let _ = app;
+  }
+
+  pub fn reply_watch_status(&self) -> serde_json::Value {
+    self.reply_watch_status.lock().map(|v| v.clone()).unwrap_or_else(|_| serde_json::json!({"enabled": false, "accounts": [], "lastCheckMs": 0}))
   }
 
   pub fn set_group_watch(&self, config: GroupWatchConfig) {

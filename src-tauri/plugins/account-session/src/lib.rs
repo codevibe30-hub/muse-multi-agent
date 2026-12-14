@@ -199,6 +199,27 @@ pub async fn set_watch_service(app: &AppHandle, enabled: bool) -> Result<(), Str
 }
 
 #[cfg(mobile)]
+pub async fn watch_service_status(app: &AppHandle) -> Result<serde_json::Value, String> {
+  let bridge = app.state::<MobileSessionBridge<tauri::Wry>>();
+  bridge
+    .0
+    .run_mobile_plugin_async::<serde_json::Value>("getWatchStatus", serde_json::json!({}))
+    .await
+    .map_err(|err| err.to_string())
+}
+
+#[cfg(mobile)]
+pub async fn open_notification_settings(app: &AppHandle) -> Result<(), String> {
+  let bridge = app.state::<MobileSessionBridge<tauri::Wry>>();
+  bridge
+    .0
+    .run_mobile_plugin_async::<serde_json::Value>("openNotificationSettings", serde_json::json!({}))
+    .await
+    .map(|_| ())
+    .map_err(|err| err.to_string())
+}
+
+#[cfg(mobile)]
 pub async fn set_ui_language(app: &AppHandle, english: bool) -> Result<(), String> {
   let bridge = app.state::<MobileSessionBridge<tauri::Wry>>();
   bridge

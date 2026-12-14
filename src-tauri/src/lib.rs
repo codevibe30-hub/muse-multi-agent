@@ -1358,6 +1358,55 @@ async fn mma_agentschat_send(
 }
 
 #[tauri::command]
+async fn mma_reply_watch_status(
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+) -> Result<serde_json::Value, String> {
+  if webview.label() != "manager" {
+    return Err("hanya halaman pengelola".to_string());
+  }
+  Ok(mgr.reply_watch_status())
+}
+
+#[tauri::command]
+async fn mma_watch_service_status(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+) -> Result<serde_json::Value, String> {
+  if webview.label() != "manager" {
+    return Err("hanya halaman pengelola".to_string());
+  }
+  Ok(mgr.watch_service_status(&app).await)
+}
+
+#[tauri::command]
+async fn mma_watch_service_restart(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+) -> Result<(), String> {
+  if webview.label() != "manager" {
+    return Err("hanya halaman pengelola".to_string());
+  }
+  mgr.restart_watch_service(&app).await;
+  Ok(())
+}
+
+#[tauri::command]
+async fn mma_open_notification_settings(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+) -> Result<(), String> {
+  if webview.label() != "manager" {
+    return Err("hanya halaman pengelola".to_string());
+  }
+  mgr.open_notification_settings(&app).await;
+  Ok(())
+}
+
+#[tauri::command]
 async fn mma_set_group_watch(
   mgr: State<'_, Arc<SessionManager>>,
   webview: tauri::Webview,
@@ -3206,6 +3255,10 @@ pub fn run() {
       mma_agentschat_join,
       mma_agentschat_send,
       mma_set_group_watch,
+      mma_reply_watch_status,
+      mma_watch_service_status,
+      mma_watch_service_restart,
+      mma_open_notification_settings,
       switch_direct_chat_topic,
       delete_direct_chat_topic,
       save_prompt_template,

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mma-reply-watch-status"
+description = "Enables the mma_reply_watch_status command without any pre-configured scope."
+commands.allow = ["mma_reply_watch_status"]
+
+[[permission]]
+identifier = "deny-mma-reply-watch-status"
+description = "Denies the mma_reply_watch_status command without any pre-configured scope."
+commands.deny = ["mma_reply_watch_status"]

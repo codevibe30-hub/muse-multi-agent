@@ -23,17 +23,30 @@ class ReplyWatchService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        try {
+            val notification = buildNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            running = true
+            recordStatus(this, true, "")
+        } catch (e: Throwable) {
+            running = false
+            recordStatus(this, false, e.javaClass.simpleName + ": " + (e.message ?: ""))
         }
         return START_STICKY
+    }
+
+    override fun onDestroy() {
+        running = false
+        recordStatus(this, false, "service berhenti")
+        super.onDestroy()
     }
 
     private fun buildNotification(): Notification {
@@ -74,6 +87,37 @@ class ReplyWatchService : Service() {
         private const val PREFS_NAME = "mma_watch_prefs"
         private const val PREF_ENABLED_KEY = "watch_enabled"
 
+        @Volatile
+        var running: Boolean = false
+
+        private const val PREF_RUNNING_KEY = "watch_running"
+        private const val PREF_ERROR_KEY = "watch_last_error"
+        private const val PREF_STARTED_KEY = "watch_started_ms"
+
+        fun recordStatus(context: Context, isRunning: Boolean, error: String) {
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_RUNNING_KEY, isRunning)
+                .putString(PREF_ERROR_KEY, error)
+                .putLong(PREF_STARTED_KEY, System.currentTimeMillis())
+                .apply()
+        }
+
+        fun status(context: Context): Triple<Boolean, Boolean, String> {
+            val prefs = context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val perm = if (Build.VERSION.SDK_INT >= 33) {
+                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+            } else true
+            return Triple(
+                running || prefs.getBoolean(PREF_RUNNING_KEY, false),
+                perm,
+                prefs.getString(PREF_ERROR_KEY, "") ?: ""
+            )
+        }
+
         fun isEnabled(context: Context): Boolean =
             context.applicationContext
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -96,9 +140,10 @@ class ReplyWatchService : Service() {
                 } else {
                     appContext.stopService(intent)
                 }
-            } catch (_: Throwable) {
-                // Android menolak start dari latar: service akan dicoba lagi
-                // saat aplikasi dibuka berikutnya.
+            } catch (e: Throwable) {
+                // Jangan diam: catat alasan gagal start supaya status di
+                // Pengaturan bisa menampilkannya ke pengguna.
+                recordStatus(appContext, false, e.javaClass.simpleName + ": " + (e.message ?: ""))
             }
         }
     }

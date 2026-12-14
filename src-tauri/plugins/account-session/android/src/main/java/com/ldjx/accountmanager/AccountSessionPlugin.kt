@@ -264,6 +264,38 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     @Command
+    fun getWatchStatus(invoke: Invoke) {
+        val (running, perm, error) = ReplyWatchService.status(activity)
+        val out = JSObject()
+        out.put("running", running)
+        out.put("permissionGranted", perm)
+        out.put("enabled", ReplyWatchService.isEnabled(activity))
+        out.put("lastError", error)
+        invoke.resolve(out)
+    }
+
+    @Command
+    fun openNotificationSettings(invoke: Invoke) {
+        try {
+            val intent = android.content.Intent(
+                android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
+            ).putExtra(
+                android.provider.Settings.EXTRA_APP_PACKAGE, activity.packageName
+            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            activity.startActivity(intent)
+        } catch (_: Throwable) {
+            try {
+                val intent = android.content.Intent(
+                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + activity.packageName)
+                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                activity.startActivity(intent)
+            } catch (_: Throwable) { }
+        }
+        invoke.resolve(JSObject())
+    }
+
+    @Command
     fun setUiLanguage(invoke: Invoke) {
         AccountSessionLanguage.setEnglish(activity, invoke.parseArgs(UiLanguageArgs::class.java).english)
         invoke.resolve(JSObject())

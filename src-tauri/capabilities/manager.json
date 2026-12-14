@@ -169,6 +169,10 @@
     "notification:allow-notify",
     "notification:allow-is-permission-granted",
     "notification:allow-request-permission",
-    "notification:allow-register-action-types"
+    "notification:allow-register-action-types",
+    "allow-mma-reply-watch-status",
+    "allow-mma-watch-service-status",
+    "allow-mma-watch-service-restart",
+    "allow-mma-open-notification-settings"
   ]
 }
